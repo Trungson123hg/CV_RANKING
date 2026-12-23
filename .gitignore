@@ -1,0 +1,16 @@
+ai-service/venv/
+ai-service/__pycache__/
+ai-service/*.pyc
+ai-service/.env
+
+web-laravel/vendor/
+web-laravel/node_modules/
+web-laravel/.env
+web-laravel/public/storage
+web-laravel/storage/app/public/cvs/
+web-laravel/storage/logs/*.log
+
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
