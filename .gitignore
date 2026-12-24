@@ -13,4 +13,4 @@ web-laravel/storage/logs/*.log
 .vscode/
 .idea/
 .DS_Store
-Thumbs.db
+Thumbs.dbdocs/
