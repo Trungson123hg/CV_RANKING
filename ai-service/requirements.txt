@@ -3,3 +3,4 @@ uvicorn
 python-multipart
 pydantic
 pymupdf
+paddleocr-3.8.0
