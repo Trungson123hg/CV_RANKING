@@ -14,10 +14,12 @@ class DatabaseSeeder extends Seeder
 
         if ($adminExists == FALSE) {
             User::create([
+                'employee_code' => 'AD-001',
                 'name' => 'Quản trị viên',
                 'email' => 'admin@example.com',
                 'password' => Hash::make('123456'),
                 'role' => 'admin',
+                'is_active' => true,
             ]);
         }
 
@@ -25,10 +27,12 @@ class DatabaseSeeder extends Seeder
 
         if ($hrExists == FALSE) {
             User::create([
+                'employee_code' => 'HR-001',
                 'name' => 'Nhân viên HR',
                 'email' => 'hr@example.com',
                 'password' => Hash::make('123456'),
                 'role' => 'hr',
+                'is_active' => true,
             ]);
         }
     }

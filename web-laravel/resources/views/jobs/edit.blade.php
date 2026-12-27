@@ -31,7 +31,7 @@
 
             <div class="mb-3">
                 <label for="description" class="form-label">Mô tả công việc (JD)</label>
-                <textarea id="description" name="description" rows="6" class="form-control" required>{{ old('description', $job->description) }}</textarea>
+                <textarea id="description" name="description" rows="12" class="form-control" required>{{ old('description', $job->description) }}</textarea>
             </div>
 
             <div class="mb-3">

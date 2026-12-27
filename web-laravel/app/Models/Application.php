@@ -14,6 +14,7 @@ class Application extends Model
     protected $fillable = [
         'job_id',
         'candidate_id',
+        'uploaded_by',
         'original_filename',
         'cv_file_path',
         'cv_language',
@@ -44,5 +45,10 @@ class Application extends Model
     public function candidate()
     {
         return $this->belongsTo(Candidate::class, 'candidate_id');
+    }
+
+    public function uploader()
+    {
+        return $this->belongsTo(User::class, 'uploaded_by');
     }
 }

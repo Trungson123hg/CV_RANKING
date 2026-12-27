@@ -6,17 +6,25 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h3>{{ $job->title }}</h3>
     <div class="d-flex gap-2">
-        <a href="{{ route('jobs.edit', $job->id) }}" class="btn btn-warning">Sửa JD</a>
-        <a href="{{ route('jobs.index') }}" class="btn btn-secondary">Quay lại</a>
+        <a href="{{ route('jobs.edit', $job->id) }}" class="btn-soft btn-soft-warning px-3 py-2">Sửa JD</a>
+        <a href="{{ route('jobs.index') }}" class="neu-btn">Quay lại</a>
     </div>
 </div>
 
 <div class="card shadow-sm mb-4">
     <div class="card-body">
         <div class="row mb-3">
-            <div class="col-md-3"><strong>Ngôn ngữ:</strong> {{ strtoupper($job->jd_language) }}</div>
-            <div class="col-md-3"><strong>Kinh nghiệm tối thiểu:</strong> {{ $job->min_years }} năm</div>
-            <div class="col-md-6">
+            <div class="col-md-3">
+                <strong>Người tạo:</strong>
+                @if ($job->user != null)
+                    {{ $job->user->name }} ({{ $job->user->employee_code }})
+                @else
+                    Không rõ
+                @endif
+            </div>
+            <div class="col-md-2"><strong>Ngôn ngữ:</strong> {{ strtoupper($job->jd_language) }}</div>
+            <div class="col-md-2"><strong>Kinh nghiệm:</strong> {{ $job->min_years }} năm</div>
+            <div class="col-md-5">
                 <strong>Trọng số:</strong>
                 Kỹ năng {{ $job->weight_skills }} | Ngữ nghĩa {{ $job->weight_semantic }} | Kinh nghiệm {{ $job->weight_experience }}
             </div>
@@ -73,7 +81,7 @@
                 >
             </div>
 
-            <button type="submit" class="btn btn-success">Tải lên CV</button>
+            <button type="submit" class="neu-btn neu-btn-dark px-4">Tải lên CV</button>
         </form>
     </div>
 </div>
@@ -92,6 +100,7 @@
                         <tr>
                             <th>ID</th>
                             <th>Tên file CV</th>
+                            <th>Người tải lên</th>
                             <th>Ngôn ngữ</th>
                             <th>Trạng thái AI</th>
                             <th>Điểm tổng</th>
@@ -103,6 +112,14 @@
                             <tr>
                                 <td>{{ $app->id }}</td>
                                 <td>{{ $app->original_filename }}</td>
+                                <td>
+                                    @if ($app->uploader != null)
+                                        <div>{{ $app->uploader->name }}</div>
+                                        <div class="small text-muted">{{ $app->uploader->employee_code }}</div>
+                                    @else
+                                        <span class="text-muted">Không rõ</span>
+                                    @endif
+                                </td>
                                 <td>
                                     @if ($app->cv_language != null)
                                         {{ strtoupper($app->cv_language) }}
@@ -129,12 +146,14 @@
                                     @endif
                                 </td>
                                 <td>
-                                    <a href="{{ asset('storage/' . $app->cv_file_path) }}" target="_blank" class="btn btn-sm btn-outline-primary">Mở file</a>
-                                    <form method="POST" action="{{ route('applications.destroy', $app->id) }}" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn xóa CV này không?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-danger">Xóa</button>
-                                    </form>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <a href="{{ asset('storage/' . $app->cv_file_path) }}" target="_blank" class="btn-soft btn-soft-info">Mở file</a>
+                                        <form method="POST" action="{{ route('applications.destroy', $app->id) }}" class="m-0" onsubmit="return confirm('Bạn có chắc muốn xóa CV này không?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn-soft btn-soft-danger">Xóa</button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach

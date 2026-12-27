@@ -13,10 +13,12 @@ class User extends Authenticatable
     protected $table = 'users';
 
     protected $fillable = [
+        'employee_code',
         'name',
         'email',
         'password',
         'role',
+        'is_active',
     ];
 
     protected $hidden = [
@@ -29,12 +31,18 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
         ];
     }
 
     public function jobs()
     {
         return $this->hasMany(Job::class, 'user_id');
+    }
+
+    public function uploadedApplications()
+    {
+        return $this->hasMany(Application::class, 'uploaded_by');
     }
 
     public function isAdmin(): bool

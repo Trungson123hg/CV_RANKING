@@ -30,7 +30,7 @@
 
             <div class="mb-3">
                 <label for="description" class="form-label">Mô tả công việc (JD)</label>
-                <textarea id="description" name="description" rows="6" class="form-control" required>{{ old('description') }}</textarea>
+                <textarea id="description" name="description" rows="10" class="form-control" placeholder="Nên viết khoảng 150–250 từ, chia rõ 3 mục:&#10;Trách nhiệm công việc (Responsibilities):&#10;- ...&#10;&#10;Yêu cầu ứng viên (Requirements):&#10;- ...&#10;&#10;Điểm cộng / Ưu tiên (Nice-to-have):&#10;- ..." required>{{ old('description') }}</textarea>
             </div>
 
             <div class="mb-3">

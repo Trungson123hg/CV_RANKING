@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Application;
 use App\Models\Job;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class ApplicationController extends Controller
@@ -34,6 +35,7 @@ class ApplicationController extends Controller
 
             Application::create([
                 'job_id' => $job->id,
+                'uploaded_by' => Auth::id(),
                 'original_filename' => $originalName,
                 'cv_file_path' => $storedPath,
                 'status' => 'pending',

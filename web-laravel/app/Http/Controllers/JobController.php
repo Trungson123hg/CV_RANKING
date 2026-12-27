@@ -9,14 +9,32 @@ use Illuminate\Support\Facades\Auth;
 
 class JobController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $jobs = Job::withCount('applications')
-            ->orderBy('id', 'desc')
-            ->get();
+        $keyword = trim((string) $request->input('q', ''));
+        $perPageInput = (int) $request->input('per_page', 5);
+        $allowedPerPage = [3, 5, 10, 20];
+
+        if (in_array($perPageInput, $allowedPerPage) == FALSE) {
+            $perPage = 5;
+        } else {
+            $perPage = $perPageInput;
+        }
+
+        $query = Job::with('user')
+            ->withCount('applications')
+            ->orderBy('id', 'desc');
+
+        if ($keyword != '') {
+            $query->where('title', 'like', '%' . $keyword . '%');
+        }
+
+        $jobs = $query->paginate($perPage)->withQueryString();
 
         return view('jobs.index', [
             'jobs' => $jobs,
+            'keyword' => $keyword,
+            'perPage' => $perPage,
         ]);
     }
 
@@ -72,8 +90,9 @@ class JobController extends Controller
 
     public function show($id)
     {
-        $job = Job::findOrFail($id);
-        $applications = Application::where('job_id', $job->id)
+        $job = Job::with('user')->findOrFail($id);
+        $applications = Application::with('uploader')
+            ->where('job_id', $job->id)
             ->orderBy('id', 'desc')
             ->get();
 
