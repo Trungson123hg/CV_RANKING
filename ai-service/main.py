@@ -1,30 +1,15 @@
-from fastapi import FastAPI
+# CHƯA BIẾT LÀM GÌ
+# @app.post("/api/analyze-cv")
+# async def analyze_cv(file: UploadFile = File(...)):
+#     file_bytes = await file.read()
+#     raw_text = extract_text_from_pdf(file_bytes)
+#     char_count = len(raw_text)
+#     need_ocr = char_count < 50
 
-app = FastAPI()
-
-
-@app.get("/")
-def health_check():
-    result = {
-        "status": "ok",
-        "message": "AI Service is running"
-    }
-    return result
-
-
-@app.post("/api/parse-jd")
-def parse_jd():
-    result = {
-        "status": "pending",
-        "message": "Endpoint parse-jd is ready for Week 3"
-    }
-    return result
-
-
-@app.post("/api/analyze-cv")
-def analyze_cv():
-    result = {
-        "status": "pending",
-        "message": "Endpoint analyze-cv is ready for Week 3"
-    }
-    return result
+#     result = {
+#         "filename": file.filename,
+#         "char_count": char_count,
+#         "need_ocr": need_ocr,
+#         "raw_text": raw_text
+#     }
+#     return result
