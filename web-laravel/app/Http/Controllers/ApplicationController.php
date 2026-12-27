@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Application;
 use App\Models\Job;
+use App\Services\AiServiceClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -50,6 +51,77 @@ class ApplicationController extends Controller
             ->with('success', 'Đã tải lên thành công ' . $uploadedCount . ' file CV.');
     }
 
+    public function show($id)
+    {
+        $application = Application::with(['job', 'uploader'])->findOrFail($id);
+        $extension = strtolower(pathinfo($application->original_filename, PATHINFO_EXTENSION));
+        $isImage = false;
+
+        if ($extension == 'jpg' || $extension == 'jpeg' || $extension == 'png') {
+            $isImage = true;
+        }
+
+        return view('applications.show', [
+            'application' => $application,
+            'isImage' => $isImage,
+        ]);
+    }
+
+    public function analyze($id)
+    {
+        set_time_limit(300);
+        $application = Application::findOrFail($id);
+        $result = $this->processSingleApplication($application);
+
+        if ($result['ok'] == TRUE) {
+            return back()->with('success', 'Đã đọc thành công CV "' . $application->original_filename . '" (Ngôn ngữ: ' . strtoupper((string) $application->cv_language) . ').');
+        }
+
+        return back()->with('error', 'Đọc CV thất bại: ' . $result['error']);
+    }
+
+    public function analyzePendingByJob($jobId)
+    {
+        set_time_limit(300);
+        $job = Job::findOrFail($jobId);
+        $applications = Application::where('job_id', $job->id)
+            ->whereIn('status', ['pending', 'failed'])
+            ->orderBy('id', 'asc')
+            ->get();
+
+        if ($applications->count() == 0) {
+            return redirect()
+                ->route('jobs.show', $job->id)
+                ->with('success', 'Tất cả CV trong tin tuyển dụng này đã được xử lý.');
+        }
+
+        $successCount = 0;
+        $failCount = 0;
+        $lastError = '';
+
+        for ($i = 0; $i < $applications->count(); $i++) {
+            $app = $applications[$i];
+            $result = $this->processSingleApplication($app);
+
+            if ($result['ok'] == TRUE) {
+                $successCount = $successCount + 1;
+            } else {
+                $failCount = $failCount + 1;
+                $lastError = $result['error'];
+            }
+        }
+
+        if ($failCount == 0) {
+            return redirect()
+                ->route('jobs.show', $job->id)
+                ->with('success', 'Đã đọc thành công toàn bộ ' . $successCount . ' file CV.');
+        }
+
+        return redirect()
+            ->route('jobs.show', $job->id)
+            ->with('error', 'Hoàn tất ' . $successCount . ' CV, lỗi ' . $failCount . ' CV. Lỗi gần nhất: ' . $lastError);
+    }
+
     public function destroy($id)
     {
         $application = Application::findOrFail($id);
@@ -65,5 +137,48 @@ class ApplicationController extends Controller
         return redirect()
             ->route('jobs.show', $jobId)
             ->with('success', 'Đã xóa file CV khỏi hệ thống.');
+    }
+
+    private function processSingleApplication(Application $application): array
+    {
+        $application->status = 'processing';
+        $application->error_message = null;
+        $application->save();
+
+        $client = new AiServiceClient();
+        $result = $client->analyzeCv($application);
+
+        if ($result['ok'] == TRUE) {
+            $data = $result['data'];
+            $rawText = '';
+            $cvLanguage = 'unknown';
+
+            if (isset($data['raw_text']) == TRUE) {
+                $rawText = (string) $data['raw_text'];
+            }
+
+            if (isset($data['cv_language']) == TRUE) {
+                $cvLanguage = (string) $data['cv_language'];
+            }
+
+            $application->raw_text = $rawText;
+            $application->cv_language = $cvLanguage;
+            $application->status = 'completed';
+            $application->error_message = null;
+            $application->save();
+
+            return [
+                'ok' => true,
+            ];
+        }
+
+        $application->status = 'failed';
+        $application->error_message = $result['error'];
+        $application->save();
+
+        return [
+            'ok' => false,
+            'error' => $result['error'],
+        ];
     }
 }
