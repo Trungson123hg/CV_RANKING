@@ -140,7 +140,7 @@
                     <div class="col-md-6">
                         <strong>Email:</strong>
                         @if (isset($parsed['email']) == TRUE && $parsed['email'] != null)
-                            {{ $parsed['email'] }}
+                            <a href="mailto:{{ trim($parsed['email']) }}" class="text-decoration-none">{{ $parsed['email'] }}</a>
                         @else
                             <span class="text-muted">Chưa rõ</span>
                         @endif
@@ -148,7 +148,10 @@
                     <div class="col-md-6">
                         <strong>Điện thoại:</strong>
                         @if (isset($parsed['phone']) == TRUE && $parsed['phone'] != null)
-                            {{ $parsed['phone'] }}
+                            @php
+                                $cleanPhone = preg_replace('/[^0-9+]/', '', $parsed['phone']);
+                            @endphp
+                            <a href="tel:{{ $cleanPhone }}" class="text-decoration-none">{{ $parsed['phone'] }}</a>
                         @else
                             <span class="text-muted">Chưa rõ</span>
                         @endif

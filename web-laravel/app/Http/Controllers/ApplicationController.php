@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\AnalyzeCvJob;
 use App\Models\Application;
 use App\Models\Candidate;
 use App\Models\Job;
@@ -159,46 +160,131 @@ class ApplicationController extends Controller
         return back()->with('error', 'Đọc CV thất bại: ' . $result['error']);
     }
 
-    public function analyzePendingByJob($jobId)
+    public function analyzePendingByJob(Request $request, $jobId)
     {
-        set_time_limit(300);
         $job = Job::findOrFail($jobId);
-        $applications = Application::where('job_id', $job->id)
-            ->whereIn('status', ['pending', 'failed'])
-            ->orderBy('id', 'asc')
-            ->get();
+        $selectedIds = $request->input('application_ids', []);
+
+        if (is_array($selectedIds) == TRUE && count($selectedIds) > 0) {
+            $applications = Application::where('job_id', $job->id)
+                ->whereIn('id', $selectedIds)
+                ->orderBy('id', 'asc')
+                ->get();
+        } else {
+            $applications = Application::where('job_id', $job->id)
+                ->whereIn('status', ['pending', 'failed'])
+                ->orderBy('id', 'asc')
+                ->get();
+        }
 
         if ($applications->count() == 0) {
+            if ($request->expectsJson() == TRUE) {
+                return response()->json([
+                    'ok' => true,
+                    'queued_count' => 0,
+                    'message' => 'Tất cả CV trong tin tuyển dụng này đã được xử lý.',
+                ]);
+            }
+
             return redirect()
                 ->route('jobs.show', $job->id)
                 ->with('success', 'Tất cả CV trong tin tuyển dụng này đã được xử lý.');
         }
 
-        $successCount = 0;
-        $failCount = 0;
-        $lastError = '';
+        $queuedCount = 0;
 
         for ($i = 0; $i < $applications->count(); $i++) {
             $app = $applications[$i];
-            $result = $this->processSingleApplication($app);
+            $app->status = 'processing';
+            $app->error_message = null;
+            $app->save();
 
-            if ($result['ok'] == TRUE) {
-                $successCount = $successCount + 1;
-            } else {
-                $failCount = $failCount + 1;
-                $lastError = $result['error'];
-            }
+            AnalyzeCvJob::dispatch($app->id);
+            $queuedCount = $queuedCount + 1;
         }
 
-        if ($failCount == 0) {
-            return redirect()
-                ->route('jobs.show', $job->id)
-                ->with('success', 'Đã đọc thành công toàn bộ ' . $successCount . ' file CV.');
+        if ($request->expectsJson() == TRUE) {
+            return response()->json([
+                'ok' => true,
+                'queued_count' => $queuedCount,
+                'message' => 'Đã đưa ' . $queuedCount . ' CV vào hàng đợi chạy nền.',
+            ]);
         }
 
         return redirect()
             ->route('jobs.show', $job->id)
-            ->with('error', 'Hoàn tất ' . $successCount . ' CV, lỗi ' . $failCount . ' CV. Lỗi gần nhất: ' . $lastError);
+            ->with('success', 'Đã đưa ' . $queuedCount . ' CV vào hàng đợi chạy nền. Bạn có thể chuyển trang thoải mái.');
+    }
+
+    public function statusesByJob($jobId)
+    {
+        $job = Job::findOrFail($jobId);
+        $applications = Application::with('candidate')
+            ->where('job_id', $job->id)
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $items = [];
+        $completedCount = 0;
+        $processingCount = 0;
+        $failedCount = 0;
+        $pendingCount = 0;
+
+        for ($i = 0; $i < $applications->count(); $i++) {
+            $app = $applications[$i];
+
+            if ($app->status == 'completed') {
+                $completedCount = $completedCount + 1;
+            } elseif ($app->status == 'processing') {
+                $processingCount = $processingCount + 1;
+            } elseif ($app->status == 'failed') {
+                $failedCount = $failedCount + 1;
+            } else {
+                $pendingCount = $pendingCount + 1;
+            }
+
+            $charCount = 0;
+            if ($app->raw_text != null) {
+                $charCount = mb_strlen($app->raw_text, 'UTF-8');
+            }
+
+            $candidateName = '';
+            if ($app->candidate != null && $app->candidate->full_name != null) {
+                $candidateName = (string) $app->candidate->full_name;
+            }
+
+            $skillsCount = 0;
+            $yearsExp = null;
+            if (is_array($app->parsed_json) == TRUE) {
+                if (isset($app->parsed_json['skills']) == TRUE && is_array($app->parsed_json['skills']) == TRUE) {
+                    $skillsCount = count($app->parsed_json['skills']);
+                }
+                if (isset($app->parsed_json['years_of_experience']) == TRUE) {
+                    $yearsExp = $app->parsed_json['years_of_experience'];
+                }
+            }
+
+            $items[] = [
+                'ok' => $app->status == 'completed',
+                'id' => $app->id,
+                'status' => $app->status,
+                'cv_language' => $app->cv_language,
+                'char_count' => $charCount,
+                'candidate_name' => $candidateName,
+                'skills_count' => $skillsCount,
+                'years_of_experience' => $yearsExp,
+                'error_message' => $app->error_message,
+            ];
+        }
+
+        return response()->json([
+            'total' => $applications->count(),
+            'completed' => $completedCount,
+            'processing' => $processingCount,
+            'failed' => $failedCount,
+            'pending' => $pendingCount,
+            'items' => $items,
+        ]);
     }
 
     public function destroy($id)
@@ -254,7 +340,7 @@ class ApplicationController extends Controller
             ->with('success', 'Đã xóa thành công ' . $deletedCount . ' file CV.');
     }
 
-    private function processSingleApplication(Application $application): array
+    public function processSingleApplication(Application $application): array
     {
         $application->status = 'processing';
         $application->error_message = null;

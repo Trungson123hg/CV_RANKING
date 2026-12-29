@@ -31,6 +31,7 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/jobs/{jobId}/applications/upload', [ApplicationController::class, 'upload'])->name('applications.upload');
     Route::post('/jobs/{jobId}/applications/analyze-pending', [ApplicationController::class, 'analyzePendingByJob'])->name('applications.analyze-pending');
+    Route::get('/jobs/{jobId}/applications/statuses', [ApplicationController::class, 'statusesByJob'])->name('applications.statuses');
     Route::delete('/jobs/{jobId}/applications/bulk-delete', [ApplicationController::class, 'bulkDestroy'])->name('applications.bulk-delete');
     Route::get('/applications/{id}', [ApplicationController::class, 'show'])->name('applications.show');
     Route::get('/applications/{id}/preview', [ApplicationController::class, 'preview'])->name('applications.preview');
