@@ -100,13 +100,10 @@
                     Xóa đã chọn (<span id="selectedCvCount">0</span>)
                 </button>
 
-                <form method="POST" action="{{ route('applications.queue-pending', $job->id) }}" class="m-0">
-                    @csrf
-                    <button type="submit" class="neu-btn" title="Đưa các CV chờ xử lý vào Laravel Queue chạy nền">
-                        <i class="bi bi-layers"></i>
-                        <span>Chạy nền (Queue)</span>
-                    </button>
-                </form>
+                <a href="{{ route('jobs.rankings', $job->id) }}" class="neu-btn" title="Xem bảng xếp hạng CV của tin tuyển dụng này">
+                    <i class="bi bi-trophy"></i>
+                    <span>Bảng xếp hạng</span>
+                </a>
 
                 <button type="button" id="btnAnalyzeAll" class="neu-btn neu-btn-dark" onclick="analyzeAllPendingCvs()">
                     <i class="bi bi-cpu"></i>

@@ -5,6 +5,7 @@ use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\JobController;
+use App\Http\Controllers\RankingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -28,6 +29,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/jobs/{id}/edit', [JobController::class, 'edit'])->name('jobs.edit');
     Route::put('/jobs/{id}', [JobController::class, 'update'])->name('jobs.update');
     Route::delete('/jobs/{id}', [JobController::class, 'destroy'])->name('jobs.destroy');
+
+    Route::get('/jobs/{jobId}/rankings', [RankingController::class, 'index'])->name('jobs.rankings');
+    Route::post('/jobs/{jobId}/rankings/save-statuses', [RankingController::class, 'bulkUpdateReviewStatus'])->name('jobs.rankings.save-statuses');
+    Route::post('/jobs/{jobId}/rankings/mark-emailed', [RankingController::class, 'markEmailSent'])->name('jobs.rankings.mark-emailed');
+    Route::post('/applications/{id}/review-status', [RankingController::class, 'updateReviewStatus'])->name('applications.review-status');
 
     Route::post('/jobs/{jobId}/applications/upload', [ApplicationController::class, 'upload'])->name('applications.upload');
     Route::post('/jobs/{jobId}/applications/analyze-pending', [ApplicationController::class, 'analyzePendingByJob'])->name('applications.analyze-pending');

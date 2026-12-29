@@ -27,6 +27,7 @@ class Application extends Model
         'ai_summary',
         'status',
         'review_status',
+        'email_sent_at',
         'error_message',
     ];
 
