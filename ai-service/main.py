@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from extract_text import trich_xuat_chu_tu_pdf, chuyen_trang_pdf_thanh_anh
 from extract_text_ocr import doc_chu_tu_anh
 from gemini_ocr import kiem_tra_co_api_key_gemini
-from gemini_parser import parse_cv_to_json, parse_jd_to_json
+from gemini_parser import boc_tach_cv_thanh_json, boc_tach_jd_thanh_json
 from language_detector import nhan_dien_ngon_ngu_cv
 
 app = FastAPI(title="CV Ranking AI Service")
@@ -35,7 +35,7 @@ def phan_tich_jd(payload: ParseJdRequest):
     jd_language = nhan_dien_ngon_ngu_cv(full_text)
 
     try:
-        parsed_jd = parse_jd_to_json(payload.title, payload.description, jd_language)
+        parsed_jd = boc_tach_jd_thanh_json(payload.title, payload.description, jd_language)
         parsed_dict = parsed_jd.model_dump()
     except Exception as err:
         raise HTTPException(status_code=502, detail="Lỗi bóc tách JD bằng AI: " + str(err))
@@ -151,7 +151,7 @@ async def phan_tich_cv(file: UploadFile = File(...)):
 
     if kiem_tra_co_api_key_gemini() == True:
         try:
-            parsed_cv = parse_cv_to_json(raw_text, cv_language)
+            parsed_cv = boc_tach_cv_thanh_json(raw_text, cv_language)
             parsed_json = parsed_cv.model_dump()
             ai_summary = parsed_cv.ai_summary
             cv_language = parsed_cv.cv_language

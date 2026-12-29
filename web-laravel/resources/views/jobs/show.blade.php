@@ -83,14 +83,36 @@
 
 <div class="neu-card">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h5 class="fw-bold mb-0">Danh sách CV đã tải lên ({{ $applications->count() }})</h5>
-        @if ($applications->count() > 0)
-            <button type="button" id="btnAnalyzeAll" class="neu-btn neu-btn-dark" onclick="analyzeAllPendingCvs()">
-                <i class="bi bi-cpu"></i>
-                <span>Đọc tất cả CV chờ xử lý (AI)</span>
-            </button>
+        <h5 class="fw-bold mb-0">Danh sách CV đã tải lên ({{ $applications->total() }})</h5>
+        @if ($applications->total() > 0)
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <form method="GET" action="{{ route('jobs.show', $job->id) }}" class="d-flex align-items-center gap-2 m-0">
+                    <label for="per_page" class="small text-muted mb-0">Hiển thị</label>
+                    <select id="per_page" name="per_page" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                        <option value="5" @if ($perPage == 5) selected @endif>5</option>
+                        <option value="10" @if ($perPage == 10) selected @endif>10</option>
+                        <option value="25" @if ($perPage == 25) selected @endif>25</option>
+                        <option value="50" @if ($perPage == 50) selected @endif>50</option>
+                    </select>
+                </form>
+
+                <button type="button" id="btnBulkDelete" class="btn-soft btn-soft-danger px-3 py-2" style="display: none;" onclick="submitBulkDelete()">
+                    Xóa đã chọn (<span id="selectedCvCount">0</span>)
+                </button>
+
+                <button type="button" id="btnAnalyzeAll" class="neu-btn neu-btn-dark" onclick="analyzeAllPendingCvs()">
+                    <i class="bi bi-cpu"></i>
+                    <span>Đọc tất cả CV chờ xử lý (AI)</span>
+                </button>
+            </div>
         @endif
     </div>
+
+    <form id="bulkDeleteForm" method="POST" action="{{ route('applications.bulk-delete', $job->id) }}" style="display: none;">
+        @csrf
+        @method('DELETE')
+        <div id="bulkDeleteInputs"></div>
+    </form>
 
     <div id="batchProgressBox" class="p-3 mb-3 rounded-4 border" style="display: none; background: var(--bg-input);">
         <div class="d-flex justify-content-between align-items-center mb-1">
@@ -109,6 +131,9 @@
             <table class="neu-table">
                 <thead>
                     <tr>
+                        <th style="width: 42px;">
+                            <input type="checkbox" id="selectAllCvs" class="form-check-input" onclick="toggleAllCvs()">
+                        </th>
                         <th>ID</th>
                         <th>Tên file CV & Tiến trình</th>
                         <th>Người tải lên</th>
@@ -121,6 +146,9 @@
                 <tbody>
                     @foreach ($applications as $app)
                         <tr id="app-row-{{ $app->id }}" data-app-id="{{ $app->id }}" data-app-status="{{ $app->status }}" data-app-name="{{ $app->original_filename }}" data-analyze-url="{{ route('applications.analyze', $app->id) }}">
+                            <td>
+                                <input type="checkbox" class="form-check-input cv-checkbox" value="{{ $app->id }}" onchange="updateSelectedCount()">
+                            </td>
                             <td>#{{ $app->id }}</td>
                             <td style="min-width: 260px;">
                                 <a href="{{ route('applications.show', $app->id) }}" class="fw-semibold text-decoration-none">
@@ -218,12 +246,108 @@
                 </tbody>
             </table>
         </div>
+
+        @if ($applications->hasPages() == TRUE)
+            <div class="mt-3 d-flex justify-content-end">
+                {{ $applications->links() }}
+            </div>
+        @endif
     @endif
 </div>
 
 <script>
     var csrfTokenValue = "{{ csrf_token() }}";
     var isBatchRunning = false;
+
+    function toggleAllCvs() {
+        var selectAll = document.getElementById('selectAllCvs');
+        var checkboxes = document.querySelectorAll('.cv-checkbox');
+        var isChecked = false;
+
+        if (selectAll != null) {
+            isChecked = selectAll.checked;
+        }
+
+        for (var i = 0; i < checkboxes.length; i++) {
+            checkboxes[i].checked = isChecked;
+        }
+
+        updateSelectedCount();
+    }
+
+    function updateSelectedCount() {
+        var checkboxes = document.querySelectorAll('.cv-checkbox');
+        var checkedCount = 0;
+
+        for (var i = 0; i < checkboxes.length; i++) {
+            if (checkboxes[i].checked == true) {
+                checkedCount = checkedCount + 1;
+            }
+        }
+
+        var countEl = document.getElementById('selectedCvCount');
+        var btnDelete = document.getElementById('btnBulkDelete');
+        var selectAll = document.getElementById('selectAllCvs');
+
+        if (countEl != null) {
+            countEl.textContent = checkedCount;
+        }
+
+        if (btnDelete != null) {
+            if (checkedCount > 0) {
+                btnDelete.style.display = 'inline-flex';
+            } else {
+                btnDelete.style.display = 'none';
+            }
+        }
+
+        if (selectAll != null && checkboxes.length > 0) {
+            if (checkedCount == checkboxes.length) {
+                selectAll.checked = true;
+            } else {
+                selectAll.checked = false;
+            }
+        }
+    }
+
+    function submitBulkDelete() {
+        var checkboxes = document.querySelectorAll('.cv-checkbox');
+        var selectedIds = [];
+
+        for (var i = 0; i < checkboxes.length; i++) {
+            if (checkboxes[i].checked == true) {
+                selectedIds.push(checkboxes[i].value);
+            }
+        }
+
+        if (selectedIds.length == 0) {
+            return;
+        }
+
+        var confirmed = confirm('Bạn có chắc muốn xóa ' + selectedIds.length + ' CV đã chọn không?');
+        if (confirmed == false) {
+            return;
+        }
+
+        var inputsContainer = document.getElementById('bulkDeleteInputs');
+        var form = document.getElementById('bulkDeleteForm');
+
+        if (inputsContainer == null || form == null) {
+            return;
+        }
+
+        inputsContainer.innerHTML = '';
+
+        for (var j = 0; j < selectedIds.length; j++) {
+            var input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'application_ids[]';
+            input.value = selectedIds[j];
+            inputsContainer.appendChild(input);
+        }
+
+        form.submit();
+    }
 
     function setRowProgress(appId, percent, text, barClass) {
         var bar = document.getElementById('progress-bar-' + appId);

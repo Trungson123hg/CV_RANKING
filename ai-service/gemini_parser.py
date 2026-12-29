@@ -9,7 +9,7 @@ from gemini_ocr import kiem_tra_co_api_key_gemini, tai_cau_hinh_gemini
 from schemas import ParsedCvSchema, ParsedJdSchema
 
 
-def clean_json_text(raw_output):
+def lam_sach_chuoi_json(raw_output):
     text = str(raw_output).strip()
 
     if text.startswith("```json") == True:
@@ -23,7 +23,7 @@ def clean_json_text(raw_output):
     return text
 
 
-def normalize_skill_list(raw_skills):
+def chuan_hoa_danh_sach_ky_nang(raw_skills):
     cleaned = []
     seen_lower = []
 
@@ -44,14 +44,14 @@ def normalize_skill_list(raw_skills):
     return cleaned
 
 
-def is_rate_limit_error(err):
+def kiem_tra_loi_gioi_han_toc_do(err):
     message = str(err).lower()
     if "429" in message or "resource_exhausted" in message or "rate limit" in message:
         return True
     return False
 
 
-def call_gemini_json(system_prompt, user_content, schema_class):
+def goi_gemini_tra_json(system_prompt, user_content, schema_class):
     if kiem_tra_co_api_key_gemini() == False:
         raise RuntimeError("Chưa cấu hình GEMINI_API_KEY trong file ai-service/.env.")
 
@@ -83,7 +83,7 @@ def call_gemini_json(system_prompt, user_content, schema_class):
             if len(raw_output) == 0:
                 raise ValueError("Gemini trả về chuỗi JSON rỗng.")
 
-            cleaned_text = clean_json_text(raw_output)
+            cleaned_text = lam_sach_chuoi_json(raw_output)
             parsed_dict = json.loads(cleaned_text)
             validated_obj = schema_class.model_validate(parsed_dict)
             return validated_obj
@@ -95,7 +95,7 @@ def call_gemini_json(system_prompt, user_content, schema_class):
         except Exception as api_err:
             last_error = api_err
             if attempt < max_attempts - 1:
-                if is_rate_limit_error(api_err) == True:
+                if kiem_tra_loi_gioi_han_toc_do(api_err) == True:
                     wait_seconds = 5 * (attempt + 1)
                     time.sleep(wait_seconds)
                 else:
@@ -104,7 +104,7 @@ def call_gemini_json(system_prompt, user_content, schema_class):
     raise RuntimeError("Không thể bóc tách JSON sau 3 lần thử: " + str(last_error))
 
 
-def parse_cv_to_json(raw_text, detected_language):
+def boc_tach_cv_thanh_json(raw_text, detected_language):
     system_prompt = (
         "Bạn là hệ thống trích xuất thông tin CV ứng viên chuyên ngành CNTT. "
         "Hãy đọc văn bản CV (có thể bằng tiếng Việt hoặc tiếng Anh) và trả về đúng cấu trúc JSON theo schema. "
@@ -119,9 +119,9 @@ def parse_cv_to_json(raw_text, detected_language):
     )
 
     user_content = "Ngôn ngữ nhận diện sơ bộ: " + str(detected_language) + "\n\nNội dung CV:\n" + str(raw_text)
-    parsed = call_gemini_json(system_prompt, user_content, ParsedCvSchema)
+    parsed = goi_gemini_tra_json(system_prompt, user_content, ParsedCvSchema)
 
-    parsed.skills = normalize_skill_list(parsed.skills)
+    parsed.skills = chuan_hoa_danh_sach_ky_nang(parsed.skills)
 
     if detected_language == "vi" or detected_language == "en":
         parsed.cv_language = detected_language
@@ -130,12 +130,12 @@ def parse_cv_to_json(raw_text, detected_language):
         parsed.years_of_experience = 0.0
 
     for project in parsed.projects:
-        project.technologies = normalize_skill_list(project.technologies)
+        project.technologies = chuan_hoa_danh_sach_ky_nang(project.technologies)
 
     return parsed
 
 
-def parse_jd_to_json(title, description, detected_language):
+def boc_tach_jd_thanh_json(title, description, detected_language):
     system_prompt = (
         "Bạn là hệ thống phân tích tin tuyển dụng (JD) ngành CNTT. "
         "Hãy trích xuất yêu cầu công việc và trả về đúng cấu trúc JSON theo schema. "
@@ -147,10 +147,10 @@ def parse_jd_to_json(title, description, detected_language):
     )
 
     user_content = "Tiêu đề JD: " + str(title) + "\n\nMô tả JD:\n" + str(description)
-    parsed = call_gemini_json(system_prompt, user_content, ParsedJdSchema)
+    parsed = goi_gemini_tra_json(system_prompt, user_content, ParsedJdSchema)
 
-    parsed.required_skills = normalize_skill_list(parsed.required_skills)
-    parsed.nice_to_have_skills = normalize_skill_list(parsed.nice_to_have_skills)
+    parsed.required_skills = chuan_hoa_danh_sach_ky_nang(parsed.required_skills)
+    parsed.nice_to_have_skills = chuan_hoa_danh_sach_ky_nang(parsed.nice_to_have_skills)
 
     if detected_language == "vi" or detected_language == "en":
         parsed.jd_language = detected_language

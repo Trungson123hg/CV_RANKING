@@ -88,17 +88,28 @@ class JobController extends Controller
             ->with('success', 'Đã tạo tin tuyển dụng thành công.');
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
         $job = Job::with('user')->findOrFail($id);
+        $perPageInput = (int) $request->input('per_page', 10);
+        $allowedPerPage = [5, 10, 25, 50];
+
+        if (in_array($perPageInput, $allowedPerPage) == FALSE) {
+            $perPage = 10;
+        } else {
+            $perPage = $perPageInput;
+        }
+
         $applications = Application::with(['uploader', 'candidate'])
             ->where('job_id', $job->id)
             ->orderBy('id', 'desc')
-            ->get();
+            ->paginate($perPage)
+            ->withQueryString();
 
         return view('jobs.show', [
             'job' => $job,
             'applications' => $applications,
+            'perPage' => $perPage,
         ]);
     }
 

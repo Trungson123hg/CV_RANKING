@@ -218,6 +218,42 @@ class ApplicationController extends Controller
             ->with('success', 'Đã xóa file CV khỏi hệ thống.');
     }
 
+    public function bulkDestroy(Request $request, $jobId)
+    {
+        $job = Job::findOrFail($jobId);
+
+        $request->validate([
+            'application_ids' => 'required|array|min:1',
+            'application_ids.*' => 'integer',
+        ], [
+            'application_ids.required' => 'Vui lòng chọn ít nhất 1 CV để xóa.',
+            'application_ids.min' => 'Vui lòng chọn ít nhất 1 CV để xóa.',
+        ]);
+
+        $selectedIds = $request->input('application_ids');
+        $applications = Application::where('job_id', $job->id)
+            ->whereIn('id', $selectedIds)
+            ->get();
+
+        $deletedCount = 0;
+
+        for ($i = 0; $i < $applications->count(); $i++) {
+            $application = $applications[$i];
+            $fileExists = Storage::disk('public')->exists($application->cv_file_path);
+
+            if ($fileExists == TRUE) {
+                Storage::disk('public')->delete($application->cv_file_path);
+            }
+
+            $application->delete();
+            $deletedCount = $deletedCount + 1;
+        }
+
+        return redirect()
+            ->route('jobs.show', $job->id)
+            ->with('success', 'Đã xóa thành công ' . $deletedCount . ' file CV.');
+    }
+
     private function processSingleApplication(Application $application): array
     {
         $application->status = 'processing';
