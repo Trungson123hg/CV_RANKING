@@ -249,7 +249,7 @@
 
         @if ($applications->hasPages() == TRUE)
             <div class="mt-3 d-flex justify-content-end">
-                {{ $applications->links() }}
+                {{ $applications->links('pagination::bootstrap-5') }}
             </div>
         @endif
     @endif
