@@ -85,14 +85,21 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h5 class="fw-bold mb-0">Danh sách CV đã tải lên ({{ $applications->count() }})</h5>
         @if ($applications->count() > 0)
-            <form method="POST" action="{{ route('applications.analyze-pending', $job->id) }}" class="m-0">
-                @csrf
-                <button type="submit" class="neu-btn neu-btn-dark">
-                    <i class="bi bi-cpu"></i>
-                    <span>Đọc tất cả CV chờ xử lý (AI)</span>
-                </button>
-            </form>
+            <button type="button" id="btnAnalyzeAll" class="neu-btn neu-btn-dark" onclick="analyzeAllPendingCvs()">
+                <i class="bi bi-cpu"></i>
+                <span>Đọc tất cả CV chờ xử lý (AI)</span>
+            </button>
         @endif
+    </div>
+
+    <div id="batchProgressBox" class="p-3 mb-3 rounded-4 border" style="display: none; background: var(--bg-input);">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong id="batchProgressLabel" class="small">Đang chuẩn bị xử lý...</strong>
+            <strong id="batchProgressPercent" class="small">0%</strong>
+        </div>
+        <div class="progress" style="height: 10px; border-radius: 999px;">
+            <div id="batchProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 0%;"></div>
+        </div>
     </div>
 
     @if ($applications->count() == 0)
@@ -103,25 +110,61 @@
                 <thead>
                     <tr>
                         <th>ID</th>
-                        <th>Tên file CV</th>
+                        <th>Tên file CV & Tiến trình</th>
                         <th>Người tải lên</th>
                         <th>Ngôn ngữ</th>
                         <th>Trạng thái AI</th>
-                        <th>Số ký tự đọc được</th>
-                        <th style="width: 260px;">Thao tác</th>
+                        <th>Thông tin bóc tách</th>
+                        <th style="width: 240px;">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($applications as $app)
-                        <tr>
+                        <tr id="app-row-{{ $app->id }}" data-app-id="{{ $app->id }}" data-app-status="{{ $app->status }}" data-app-name="{{ $app->original_filename }}" data-analyze-url="{{ route('applications.analyze', $app->id) }}">
                             <td>#{{ $app->id }}</td>
-                            <td>
+                            <td style="min-width: 260px;">
                                 <a href="{{ route('applications.show', $app->id) }}" class="fw-semibold text-decoration-none">
                                     {{ $app->original_filename }}
                                 </a>
-                                @if ($app->error_message != null)
-                                    <div class="small text-danger mt-1">{{ $app->error_message }}</div>
-                                @endif
+                                <div id="candidate-name-{{ $app->id }}" class="small text-muted">
+                                    @if ($app->candidate != null && $app->candidate->full_name != '')
+                                        Ứng viên: <strong>{{ $app->candidate->full_name }}</strong>
+                                    @endif
+                                </div>
+
+                                <div id="progress-wrap-{{ $app->id }}" class="mt-2">
+                                    <div class="d-flex justify-content-between small mb-1">
+                                        <span id="progress-text-{{ $app->id }}" class="text-muted" style="font-size: 12px;">
+                                            @if ($app->status == 'completed')
+                                                Hoàn tất xử lý AI
+                                            @elseif ($app->status == 'failed')
+                                                Xử lý gặp lỗi
+                                            @elseif ($app->status == 'processing')
+                                                Đang phân tích...
+                                            @else
+                                                Chưa xử lý
+                                            @endif
+                                        </span>
+                                        <span id="progress-percent-{{ $app->id }}" class="fw-semibold" style="font-size: 12px;">
+                                            @if ($app->status == 'completed')
+                                                100%
+                                            @else
+                                                0%
+                                            @endif
+                                        </span>
+                                    </div>
+                                    <div class="progress" style="height: 7px; border-radius: 999px;">
+                                        @if ($app->status == 'completed')
+                                            <div id="progress-bar-{{ $app->id }}" class="progress-bar bg-success" style="width: 100%;"></div>
+                                        @elseif ($app->status == 'failed')
+                                            <div id="progress-bar-{{ $app->id }}" class="progress-bar bg-danger" style="width: 100%;"></div>
+                                        @else
+                                            <div id="progress-bar-{{ $app->id }}" class="progress-bar bg-primary" style="width: 0%;"></div>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div id="error-box-{{ $app->id }}" class="small text-danger mt-1">@if ($app->error_message != null){{ $app->error_message }}@endif</div>
                             </td>
                             <td>
                                 @if ($app->uploader != null)
@@ -131,14 +174,14 @@
                                     <span class="text-muted">Không rõ</span>
                                 @endif
                             </td>
-                            <td>
+                            <td id="lang-cell-{{ $app->id }}">
                                 @if ($app->cv_language != null)
                                     <span class="badge bg-primary-subtle text-primary px-2 py-1">{{ strtoupper($app->cv_language) }}</span>
                                 @else
                                     <span class="text-muted">Chưa xác định</span>
                                 @endif
                             </td>
-                            <td>
+                            <td id="status-cell-{{ $app->id }}">
                                 @if ($app->status == 'pending')
                                     <span class="badge-soft-closed">Chờ xử lý</span>
                                 @elseif ($app->status == 'processing')
@@ -149,19 +192,19 @@
                                     <span class="badge bg-danger rounded-pill px-3">Lỗi</span>
                                 @endif
                             </td>
-                            <td>
-                                @if ($app->raw_text != null)
-                                    <strong>{{ mb_strlen($app->raw_text, 'UTF-8') }}</strong> ký tự
+                            <td id="chars-cell-{{ $app->id }}">
+                                @if (is_array($app->parsed_json) == TRUE && isset($app->parsed_json['skills']) == TRUE)
+                                    <div class="small"><strong>{{ count($app->parsed_json['skills']) }}</strong> kỹ năng</div>
+                                    <div class="small text-muted">{{ $app->parsed_json['years_of_experience'] }} năm KN</div>
+                                @elseif ($app->raw_text != null)
+                                    <div class="small"><strong>{{ mb_strlen($app->raw_text, 'UTF-8') }}</strong> ký tự</div>
                                 @else
                                     <span class="text-muted">--</span>
                                 @endif
                             </td>
                             <td>
                                 <div class="d-flex flex-wrap align-items-center gap-1">
-                                    <form method="POST" action="{{ route('applications.analyze', $app->id) }}" class="m-0">
-                                        @csrf
-                                        <button type="submit" class="btn-soft btn-soft-success">Đọc AI</button>
-                                    </form>
+                                    <button type="button" id="btn-analyze-{{ $app->id }}" class="btn-soft btn-soft-success" onclick="analyzeOneCv({{ $app->id }})">Đọc AI</button>
                                     <a href="{{ route('applications.show', $app->id) }}" class="btn-soft btn-soft-info">Chi tiết</a>
                                     <form method="POST" action="{{ route('applications.destroy', $app->id) }}" class="m-0" onsubmit="return confirm('Bạn có chắc muốn xóa CV này không?');">
                                         @csrf
@@ -177,4 +220,239 @@
         </div>
     @endif
 </div>
+
+<script>
+    var csrfTokenValue = "{{ csrf_token() }}";
+    var isBatchRunning = false;
+
+    function setRowProgress(appId, percent, text, barClass) {
+        var bar = document.getElementById('progress-bar-' + appId);
+        var label = document.getElementById('progress-text-' + appId);
+        var percentEl = document.getElementById('progress-percent-' + appId);
+
+        if (bar != null) {
+            bar.style.width = percent + '%';
+            bar.className = 'progress-bar ' + barClass;
+        }
+        if (label != null) {
+            label.textContent = text;
+        }
+        if (percentEl != null) {
+            percentEl.textContent = percent + '%';
+        }
+    }
+
+    function updateRowAfterResult(appId, data) {
+        var row = document.getElementById('app-row-' + appId);
+        var langCell = document.getElementById('lang-cell-' + appId);
+        var statusCell = document.getElementById('status-cell-' + appId);
+        var charsCell = document.getElementById('chars-cell-' + appId);
+        var errorBox = document.getElementById('error-box-' + appId);
+
+        if (data.ok == true) {
+            setRowProgress(appId, 100, 'Hoàn tất xử lý AI', 'bg-success');
+
+            if (row != null) {
+                row.setAttribute('data-app-status', 'completed');
+            }
+            if (langCell != null) {
+                var langCode = String(data.cv_language || 'unknown').toUpperCase();
+                langCell.innerHTML = '<span class="badge bg-primary-subtle text-primary px-2 py-1">' + langCode + '</span>';
+            }
+            if (statusCell != null) {
+                statusCell.innerHTML = '<span class="badge-soft-open">Hoàn tất</span>';
+            }
+            if (charsCell != null) {
+                if (data.skills_count > 0 || data.years_of_experience != null) {
+                    charsCell.innerHTML = '<div class="small"><strong>' + data.skills_count + '</strong> kỹ năng</div><div class="small text-muted">' + data.years_of_experience + ' năm KN</div>';
+                } else {
+                    charsCell.innerHTML = '<div class="small"><strong>' + data.char_count + '</strong> ký tự</div>';
+                }
+            }
+            var candidateEl = document.getElementById('candidate-name-' + appId);
+            if (candidateEl != null && data.candidate_name != null && data.candidate_name != '') {
+                candidateEl.innerHTML = 'Ứng viên: <strong>' + data.candidate_name + '</strong>';
+            }
+            if (errorBox != null) {
+                errorBox.textContent = '';
+            }
+        } else {
+            setRowProgress(appId, 100, 'Xử lý gặp lỗi', 'bg-danger');
+
+            if (row != null) {
+                row.setAttribute('data-app-status', 'failed');
+            }
+            if (statusCell != null) {
+                statusCell.innerHTML = '<span class="badge bg-danger rounded-pill px-3">Lỗi</span>';
+            }
+            if (errorBox != null) {
+                errorBox.textContent = data.error_message || 'Có lỗi xảy ra khi gọi AI Service.';
+            }
+        }
+    }
+
+    function runSingleAnalyzeRequest(appId) {
+        var row = document.getElementById('app-row-' + appId);
+        var btn = document.getElementById('btn-analyze-' + appId);
+        var statusCell = document.getElementById('status-cell-' + appId);
+        var errorBox = document.getElementById('error-box-' + appId);
+
+        if (row == null) {
+            return Promise.resolve({ ok: false });
+        }
+
+        var analyzeUrl = row.getAttribute('data-analyze-url');
+
+        if (btn != null) {
+            btn.disabled = true;
+            btn.textContent = 'Đang đọc...';
+        }
+        if (statusCell != null) {
+            statusCell.innerHTML = '<span class="badge bg-info text-dark rounded-pill px-3">Đang phân tích</span>';
+        }
+        if (errorBox != null) {
+            errorBox.textContent = '';
+        }
+
+        var currentPercent = 12;
+        setRowProgress(appId, currentPercent, 'Đang gửi file sang AI Service...', 'progress-bar-striped progress-bar-animated bg-primary');
+
+        var timerId = setInterval(function () {
+            if (currentPercent < 40) {
+                currentPercent = currentPercent + 6;
+                setRowProgress(appId, currentPercent, 'Đang đọc văn bản (PDF / OCR)...', 'progress-bar-striped progress-bar-animated bg-primary');
+            } else if (currentPercent < 75) {
+                currentPercent = currentPercent + 4;
+                setRowProgress(appId, currentPercent, 'Đang bóc tách JSON & chuẩn hóa kỹ năng...', 'progress-bar-striped progress-bar-animated bg-primary');
+            } else if (currentPercent < 92) {
+                currentPercent = currentPercent + 2;
+                setRowProgress(appId, currentPercent, 'Đang chờ AI hoàn tất & lưu MySQL...', 'progress-bar-striped progress-bar-animated bg-primary');
+            }
+        }, 700);
+
+        return fetch(analyzeUrl, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': csrfTokenValue,
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(function (response) {
+            return response.json();
+        })
+        .then(function (data) {
+            clearInterval(timerId);
+            updateRowAfterResult(appId, data);
+
+            if (btn != null) {
+                btn.disabled = false;
+                btn.textContent = 'Đọc AI';
+            }
+            return data;
+        })
+        .catch(function (err) {
+            clearInterval(timerId);
+            updateRowAfterResult(appId, {
+                ok: false,
+                error_message: 'Mất kết nối tới máy chủ: ' + err.message
+            });
+
+            if (btn != null) {
+                btn.disabled = false;
+                btn.textContent = 'Đọc AI';
+            }
+            return { ok: false };
+        });
+    }
+
+    function analyzeOneCv(appId) {
+        if (isBatchRunning == true) {
+            return;
+        }
+        runSingleAnalyzeRequest(appId);
+    }
+
+    async function analyzeAllPendingCvs() {
+        if (isBatchRunning == true) {
+            return;
+        }
+
+        var allRows = document.querySelectorAll('tr[data-app-id]');
+        var pendingIds = [];
+        var pendingNames = [];
+
+        for (var i = 0; i < allRows.length; i++) {
+            var status = allRows[i].getAttribute('data-app-status');
+            if (status == 'pending' || status == 'failed') {
+                pendingIds.push(allRows[i].getAttribute('data-app-id'));
+                pendingNames.push(allRows[i].getAttribute('data-app-name'));
+            }
+        }
+
+        var box = document.getElementById('batchProgressBox');
+        var label = document.getElementById('batchProgressLabel');
+        var percentEl = document.getElementById('batchProgressPercent');
+        var bar = document.getElementById('batchProgressBar');
+        var btnAll = document.getElementById('btnAnalyzeAll');
+
+        if (pendingIds.length == 0) {
+            if (box != null) {
+                box.style.display = 'block';
+                label.textContent = 'Tất cả CV trong tin tuyển dụng này đã được xử lý xong.';
+                percentEl.textContent = '100%';
+                bar.style.width = '100%';
+                bar.className = 'progress-bar bg-success';
+            }
+            return;
+        }
+
+        isBatchRunning = true;
+        if (btnAll != null) {
+            btnAll.disabled = true;
+        }
+        if (box != null) {
+            box.style.display = 'block';
+            bar.className = 'progress-bar progress-bar-striped progress-bar-animated bg-primary';
+        }
+
+        var total = pendingIds.length;
+        var successCount = 0;
+        var failCount = 0;
+
+        for (var j = 0; j < total; j++) {
+            var currentId = pendingIds[j];
+            var currentName = pendingNames[j];
+            var startPercent = Math.round((j / total) * 100);
+
+            label.textContent = 'Đang xử lý CV ' + (j + 1) + ' / ' + total + ': ' + currentName;
+            percentEl.textContent = startPercent + '%';
+            bar.style.width = startPercent + '%';
+
+            var result = await runSingleAnalyzeRequest(currentId);
+            if (result.ok == true) {
+                successCount = successCount + 1;
+            } else {
+                failCount = failCount + 1;
+            }
+
+            var donePercent = Math.round(((j + 1) / total) * 100);
+            percentEl.textContent = donePercent + '%';
+            bar.style.width = donePercent + '%';
+        }
+
+        if (failCount == 0) {
+            label.textContent = 'Hoàn tất 100%! Đã đọc thành công ' + successCount + ' / ' + total + ' file CV.';
+            bar.className = 'progress-bar bg-success';
+        } else {
+            label.textContent = 'Đã chạy xong: Thành công ' + successCount + ' CV, Lỗi ' + failCount + ' CV.';
+            bar.className = 'progress-bar bg-warning';
+        }
+
+        if (btnAll != null) {
+            btnAll.disabled = false;
+        }
+        isBatchRunning = false;
+    }
+</script>
 @endsection

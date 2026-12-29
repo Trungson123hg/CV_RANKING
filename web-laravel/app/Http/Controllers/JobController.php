@@ -91,7 +91,7 @@ class JobController extends Controller
     public function show($id)
     {
         $job = Job::with('user')->findOrFail($id);
-        $applications = Application::with('uploader')
+        $applications = Application::with(['uploader', 'candidate'])
             ->where('job_id', $job->id)
             ->orderBy('id', 'desc')
             ->get();
