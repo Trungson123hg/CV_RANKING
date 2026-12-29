@@ -34,13 +34,13 @@ class AiServiceClient
         $endpoint = $baseUrl . '/api/analyze-cv';
 
         try {
-            $response = Http::timeout(120)
+            $response = Http::timeout(240)
                 ->attach('file', $fileContent, $application->original_filename)
                 ->post($endpoint);
         } catch (Throwable $exception) {
             return [
                 'ok' => false,
-                'error' => 'Không thể kết nối tới AI Service (' . $baseUrl . '). Hãy chắc chắn bạn đã bật Python FastAPI.',
+                'error' => 'Lỗi kết nối AI Service (' . $baseUrl . '): ' . $exception->getMessage(),
             ];
         }
 
