@@ -100,6 +100,14 @@
                     Xóa đã chọn (<span id="selectedCvCount">0</span>)
                 </button>
 
+                <form method="POST" action="{{ route('applications.queue-pending', $job->id) }}" class="m-0">
+                    @csrf
+                    <button type="submit" class="neu-btn" title="Đưa các CV chờ xử lý vào Laravel Queue chạy nền">
+                        <i class="bi bi-layers"></i>
+                        <span>Chạy nền (Queue)</span>
+                    </button>
+                </form>
+
                 <button type="button" id="btnAnalyzeAll" class="neu-btn neu-btn-dark" onclick="analyzeAllPendingCvs()">
                     <i class="bi bi-cpu"></i>
                     <span>Đọc tất cả CV chờ xử lý (AI)</span>
@@ -134,12 +142,13 @@
                         <th style="width: 42px;">
                             <input type="checkbox" id="selectAllCvs" class="form-check-input" onclick="toggleAllCvs()">
                         </th>
-                        <th>ID</th>
+
                         <th>Tên file CV & Tiến trình</th>
                         <th>Người tải lên</th>
                         <th>Ngôn ngữ</th>
                         <th>Trạng thái AI</th>
                         <th>Thông tin bóc tách</th>
+                        <th>Điểm xếp hạng</th>
                         <th style="width: 240px;">Thao tác</th>
                     </tr>
                 </thead>
@@ -149,7 +158,7 @@
                             <td>
                                 <input type="checkbox" class="form-check-input cv-checkbox" value="{{ $app->id }}" onchange="updateSelectedCount()">
                             </td>
-                            <td>#{{ $app->id }}</td>
+
                             <td style="min-width: 260px;">
                                 <a href="{{ route('applications.show', $app->id) }}" class="fw-semibold text-decoration-none">
                                     {{ $app->original_filename }}
@@ -228,6 +237,24 @@
                                     <div class="small"><strong>{{ mb_strlen($app->raw_text, 'UTF-8') }}</strong> ký tự</div>
                                 @else
                                     <span class="text-muted">--</span>
+                                @endif
+                            </td>
+                            <td id="score-cell-{{ $app->id }}" style="min-width: 145px;">
+                                @if ($app->match_score !== null)
+                                    <div class="fw-bold fs-6">
+                                        @if ($app->match_score >= 70)
+                                            <span class="text-success">{{ $app->match_score }} / 100</span>
+                                        @elseif ($app->match_score >= 50)
+                                            <span class="text-warning">{{ $app->match_score }} / 100</span>
+                                        @else
+                                            <span class="text-danger">{{ $app->match_score }} / 100</span>
+                                        @endif
+                                    </div>
+                                    <div class="small text-muted" style="font-size: 11px;">
+                                        KN: {{ $app->skill_score }} | NN: {{ $app->semantic_score }} | EXP: {{ $app->exp_score }}
+                                    </div>
+                                @else
+                                    <span class="text-muted small">Chưa chấm</span>
                                 @endif
                             </td>
                             <td>
@@ -397,6 +424,17 @@
             if (candidateEl != null && data.candidate_name != null && data.candidate_name != '') {
                 candidateEl.innerHTML = 'Ứng viên: <strong>' + data.candidate_name + '</strong>';
             }
+            var scoreCell = document.getElementById('score-cell-' + appId);
+            if (scoreCell != null && data.match_score != null) {
+                var scoreColor = 'text-danger';
+                if (data.match_score >= 70) {
+                    scoreColor = 'text-success';
+                } else if (data.match_score >= 50) {
+                    scoreColor = 'text-warning';
+                }
+                scoreCell.innerHTML = '<div class="fw-bold fs-6"><span class="' + scoreColor + '">' + data.match_score + ' / 100</span></div>'
+                    + '<div class="small text-muted" style="font-size: 11px;">KN: ' + data.skill_score + ' | NN: ' + data.semantic_score + ' | EXP: ' + data.exp_score + '</div>';
+            }
             if (errorBox != null) {
                 errorBox.textContent = '';
             }
@@ -450,7 +488,7 @@
                 setRowProgress(appId, currentPercent, 'Đang bóc tách JSON & chuẩn hóa kỹ năng...', 'progress-bar-striped progress-bar-animated bg-primary');
             } else if (currentPercent < 92) {
                 currentPercent = currentPercent + 2;
-                setRowProgress(appId, currentPercent, 'Đang chờ AI hoàn tất & lưu MySQL...', 'progress-bar-striped progress-bar-animated bg-primary');
+                setRowProgress(appId, currentPercent, 'Đang tính Embedding đa ngôn ngữ & chấm điểm...', 'progress-bar-striped progress-bar-animated bg-primary');
             }
         }, 700);
 
@@ -578,5 +616,55 @@
         }
         isBatchRunning = false;
     }
+
+    var statusPollUrl = "{{ route('applications.status-by-job', $job->id) }}";
+
+    function pollQueueUpdates() {
+        if (isBatchRunning == true) {
+            return;
+        }
+
+        fetch(statusPollUrl, {
+            headers: {
+                'Accept': 'application/json'
+            }
+        })
+        .then(function (response) {
+            return response.json();
+        })
+        .then(function (payload) {
+            if (payload == null || payload.items == null) {
+                return;
+            }
+
+            for (var i = 0; i < payload.items.length; i++) {
+                var item = payload.items[i];
+                var row = document.getElementById('app-row-' + item.id);
+                if (row == null) {
+                    continue;
+                }
+
+                var currentStatus = row.getAttribute('data-app-status');
+                if (item.status == 'processing' && currentStatus != 'processing') {
+                    row.setAttribute('data-app-status', 'processing');
+                    var statusCell = document.getElementById('status-cell-' + item.id);
+                    if (statusCell != null) {
+                        statusCell.innerHTML = '<span class="badge bg-info text-dark rounded-pill px-3">Đang phân tích</span>';
+                    }
+                    setRowProgress(item.id, 55, 'Queue Worker đang xử lý nền...', 'progress-bar-striped progress-bar-animated bg-primary');
+                } else if (item.status == 'completed' && currentStatus != 'completed') {
+                    item.ok = true;
+                    updateRowAfterResult(item.id, item);
+                } else if (item.status == 'failed' && currentStatus != 'failed') {
+                    item.ok = false;
+                    updateRowAfterResult(item.id, item);
+                }
+            }
+        })
+        .catch(function () {
+        });
+    }
+
+    setInterval(pollQueueUpdates, 4000);
 </script>
 @endsection

@@ -102,6 +102,8 @@ class JobController extends Controller
 
         $applications = Application::with(['uploader', 'candidate'])
             ->where('job_id', $job->id)
+            ->orderByRaw('CASE WHEN match_score IS NULL THEN 1 ELSE 0 END ASC')
+            ->orderBy('match_score', 'desc')
             ->orderBy('id', 'desc')
             ->paginate($perPage)
             ->withQueryString();
