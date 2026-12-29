@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Application;
+use App\Models\Candidate;
 use App\Models\Job;
 use App\Services\AiServiceClient;
 use Illuminate\Http\Request;
@@ -53,7 +54,7 @@ class ApplicationController extends Controller
 
     public function show($id)
     {
-        $application = Application::with(['job', 'uploader'])->findOrFail($id);
+        $application = Application::with(['job', 'uploader', 'candidate'])->findOrFail($id);
         $extension = strtolower(pathinfo($application->original_filename, PATHINFO_EXTENSION));
         $isImage = false;
 
@@ -61,20 +62,76 @@ class ApplicationController extends Controller
             $isImage = true;
         }
 
+        $parsed = $application->parsed_json;
+        if (is_array($parsed) == FALSE) {
+            $parsed = [];
+        }
+
         return view('applications.show', [
             'application' => $application,
             'isImage' => $isImage,
+            'parsed' => $parsed,
         ]);
     }
 
-    public function analyze($id)
+    public function analyze(Request $request, $id)
     {
         set_time_limit(300);
         $application = Application::findOrFail($id);
         $result = $this->processSingleApplication($application);
 
+        if ($request->expectsJson() == TRUE) {
+            $application->load('candidate');
+            $charCount = 0;
+            if ($application->raw_text != null) {
+                $charCount = mb_strlen($application->raw_text, 'UTF-8');
+            }
+
+            $candidateName = '';
+            if ($application->candidate != null && $application->candidate->full_name != null) {
+                $candidateName = (string) $application->candidate->full_name;
+            }
+
+            $skillsCount = 0;
+            $yearsExp = null;
+            if (is_array($application->parsed_json) == TRUE) {
+                if (isset($application->parsed_json['skills']) == TRUE && is_array($application->parsed_json['skills']) == TRUE) {
+                    $skillsCount = count($application->parsed_json['skills']);
+                }
+                if (isset($application->parsed_json['years_of_experience']) == TRUE) {
+                    $yearsExp = $application->parsed_json['years_of_experience'];
+                }
+            }
+
+            if ($result['ok'] == TRUE) {
+                return response()->json([
+                    'ok' => true,
+                    'id' => $application->id,
+                    'status' => $application->status,
+                    'cv_language' => $application->cv_language,
+                    'char_count' => $charCount,
+                    'candidate_name' => $candidateName,
+                    'skills_count' => $skillsCount,
+                    'years_of_experience' => $yearsExp,
+                    'error_message' => null,
+                ]);
+            }
+
+            return response()->json([
+                'ok' => false,
+                'id' => $application->id,
+                'status' => $application->status,
+                'cv_language' => $application->cv_language,
+                'char_count' => $charCount,
+                'candidate_name' => $candidateName,
+                'skills_count' => $skillsCount,
+                'years_of_experience' => $yearsExp,
+                'error_message' => $result['error'],
+            ], 200);
+        }
+
         if ($result['ok'] == TRUE) {
-            return back()->with('success', 'Đã đọc thành công CV "' . $application->original_filename . '" (Ngôn ngữ: ' . strtoupper((string) $application->cv_language) . ').');
+            return back()->with('success', 'Đã phân tích xong CV "' . $application->original_filename . '" (Ngôn ngữ: ' . strtoupper((string) $application->cv_language) . ').');
         }
 
         return back()->with('error', 'Đọc CV thất bại: ' . $result['error']);
@@ -152,6 +209,9 @@ class ApplicationController extends Controller
             $data = $result['data'];
             $rawText = '';
             $cvLanguage = 'unknown';
+            $parsedJson = null;
+            $aiSummary = null;
+            $parseWarning = null;
 
             if (isset($data['raw_text']) == TRUE) {
                 $rawText = (string) $data['raw_text'];
@@ -161,11 +221,29 @@ class ApplicationController extends Controller
                 $cvLanguage = (string) $data['cv_language'];
             }
 
+            if (isset($data['parsed_json']) == TRUE && is_array($data['parsed_json']) == TRUE) {
+                $parsedJson = $data['parsed_json'];
+            }
+
+            if (isset($data['ai_summary']) == TRUE && trim((string) $data['ai_summary']) != '') {
+                $aiSummary = (string) $data['ai_summary'];
+            }
+
+            if (isset($data['parse_warning']) == TRUE && trim((string) $data['parse_warning']) != '') {
+                $parseWarning = (string) $data['parse_warning'];
+            }
+
             $application->raw_text = $rawText;
             $application->cv_language = $cvLanguage;
+            $application->parsed_json = $parsedJson;
+            $application->ai_summary = $aiSummary;
             $application->status = 'completed';
-            $application->error_message = null;
+            $application->error_message = $parseWarning;
             $application->save();
+
+            if ($parsedJson != null) {
+                $this->syncCandidateFromParsedJson($application, $parsedJson);
+            }
 
             return [
                 'ok' => true,
@@ -180,5 +258,60 @@ class ApplicationController extends Controller
             'ok' => false,
             'error' => $result['error'],
         ];
+    }
+
+    private function syncCandidateFromParsedJson(Application $application, array $parsedJson): void
+    {
+        $fullName = '';
+        $email = null;
+        $phone = null;
+
+        if (isset($parsedJson['full_name']) == TRUE) {
+            $fullName = trim((string) $parsedJson['full_name']);
+        }
+
+        if (isset($parsedJson['email']) == TRUE && trim((string) $parsedJson['email']) != '') {
+            $email = trim((string) $parsedJson['email']);
+        }
+
+        if (isset($parsedJson['phone']) == TRUE && trim((string) $parsedJson['phone']) != '') {
+            $phone = trim((string) $parsedJson['phone']);
+        }
+
+        if ($fullName == '' && $email == null && $phone == null) {
+            return;
+        }
+
+        $candidate = null;
+
+        if ($application->candidate_id != null) {
+            $candidate = Candidate::find($application->candidate_id);
+        }
+
+        if ($candidate == null && $email != null) {
+            $candidate = Candidate::where('email', $email)->first();
+        }
+
+        if ($candidate == null) {
+            $candidate = Candidate::create([
+                'full_name' => $fullName,
+                'email' => $email,
+                'phone' => $phone,
+            ]);
+        } else {
+            if ($fullName != '') {
+                $candidate->full_name = $fullName;
+            }
+            if ($email != null) {
+                $candidate->email = $email;
+            }
+            if ($phone != null) {
+                $candidate->phone = $phone;
+            }
+            $candidate->save();
+        }
+
+        $application->candidate_id = $candidate->id;
+        $application->save();
     }
 }
