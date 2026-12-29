@@ -1,4 +1,4 @@
-from extract_text import extract_text_from_pdf
+from extract_text import trich_xuat_chu_tu_pdf
 
 pdf_path = "cv-test/English/karan_resume.pdf"
 
@@ -6,7 +6,7 @@ pdf_file = open(pdf_path, "rb")
 file_bytes = pdf_file.read()
 pdf_file.close()
 
-raw_text = extract_text_from_pdf(file_bytes)
+raw_text = trich_xuat_chu_tu_pdf(file_bytes)
 char_count = len(raw_text)
 need_ocr = char_count < 50
 

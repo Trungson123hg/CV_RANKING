@@ -3,7 +3,7 @@ from langdetect import DetectorFactory, LangDetectException, detect
 DetectorFactory.seed = 0
 
 
-def has_vietnamese_diacritics(text):
+def co_dau_tieng_viet(text):
     vietnamese_chars = "ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ"
     lower_text = text.lower()
     count = 0
@@ -17,13 +17,13 @@ def has_vietnamese_diacritics(text):
     return False
 
 
-def detect_cv_language(raw_text):
+def nhan_dien_ngon_ngu_cv(raw_text):
     clean_text = str(raw_text).strip()
 
     if len(clean_text) < 20:
         return "unknown"
 
-    if has_vietnamese_diacritics(clean_text) == True:
+    if co_dau_tieng_viet(clean_text) == True:
         return "vi"
 
     try:

@@ -2,7 +2,7 @@ import os
 import pymupdf
 
 
-def sort_block_list_by_position(block_list):
+def sap_xep_khoi_theo_vi_tri(block_list):
     sorted_list = list(block_list)
     total = len(sorted_list)
 
@@ -27,7 +27,7 @@ def sort_block_list_by_position(block_list):
     return sorted_list
 
 
-def sort_blocks_by_columns(blocks, page_width):
+def sap_xep_khoi_theo_cot(blocks, page_width):
     text_blocks = []
 
     for block in blocks:
@@ -60,11 +60,11 @@ def sort_blocks_by_columns(blocks, page_width):
     is_two_column = len(left_blocks) >= 2 and len(right_blocks) >= 2
 
     if is_two_column == False:
-        return sort_block_list_by_position(text_blocks)
+        return sap_xep_khoi_theo_vi_tri(text_blocks)
 
-    sorted_left = sort_block_list_by_position(left_blocks)
-    sorted_right = sort_block_list_by_position(right_blocks)
-    sorted_full = sort_block_list_by_position(full_width_blocks)
+    sorted_left = sap_xep_khoi_theo_vi_tri(left_blocks)
+    sorted_right = sap_xep_khoi_theo_vi_tri(right_blocks)
+    sorted_full = sap_xep_khoi_theo_vi_tri(full_width_blocks)
 
     first_col_y = sorted_left[0][1]
     if sorted_right[0][1] < first_col_y:
@@ -92,10 +92,10 @@ def sort_blocks_by_columns(blocks, page_width):
     return ordered_blocks
 
 
-def extract_page_text(page):
+def trich_xuat_chu_tren_trang(page):
     blocks = page.get_text("blocks")
     page_width = page.rect.width
-    ordered_blocks = sort_blocks_by_columns(blocks, page_width)
+    ordered_blocks = sap_xep_khoi_theo_cot(blocks, page_width)
 
     lines = []
     for block in ordered_blocks:
@@ -107,7 +107,7 @@ def extract_page_text(page):
     return page_text
 
 
-def extract_text_from_pdf(file_bytes):
+def trich_xuat_chu_tu_pdf(file_bytes):
     pdf_document = pymupdf.open(stream=file_bytes, filetype="pdf")
 
     if pdf_document.needs_pass == True:
@@ -117,7 +117,7 @@ def extract_text_from_pdf(file_bytes):
     all_pages_text = []
 
     for page in pdf_document:
-        page_text = extract_page_text(page)
+        page_text = trich_xuat_chu_tren_trang(page)
         has_page_text = len(page_text) > 0
         if has_page_text == True:
             all_pages_text.append(page_text)
@@ -127,7 +127,7 @@ def extract_text_from_pdf(file_bytes):
     return raw_text
 
 
-def render_pdf_pages_to_images(file_bytes, output_folder):
+def chuyen_trang_pdf_thanh_anh(file_bytes, output_folder):
     pdf_document = pymupdf.open(stream=file_bytes, filetype="pdf")
 
     if pdf_document.needs_pass == True:

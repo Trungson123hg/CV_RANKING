@@ -32,6 +32,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/jobs/{jobId}/applications/upload', [ApplicationController::class, 'upload'])->name('applications.upload');
     Route::post('/jobs/{jobId}/applications/analyze-pending', [ApplicationController::class, 'analyzePendingByJob'])->name('applications.analyze-pending');
     Route::get('/applications/{id}', [ApplicationController::class, 'show'])->name('applications.show');
+    Route::get('/applications/{id}/preview', [ApplicationController::class, 'preview'])->name('applications.preview');
     Route::post('/applications/{id}/analyze', [ApplicationController::class, 'analyze'])->name('applications.analyze');
     Route::delete('/applications/{id}', [ApplicationController::class, 'destroy'])->name('applications.destroy');
 });

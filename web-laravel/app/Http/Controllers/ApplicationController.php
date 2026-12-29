@@ -67,6 +67,28 @@ class ApplicationController extends Controller
         ]);
     }
 
+    public function preview($id)
+    {
+        $application = Application::findOrFail($id);
+        $fileExists = Storage::disk('public')->exists($application->cv_file_path);
+
+        if ($fileExists == FALSE) {
+            abort(404);
+        }
+
+        $absolutePath = Storage::disk('public')->path($application->cv_file_path);
+        $mimeType = Storage::disk('public')->mimeType($application->cv_file_path);
+
+        if ($mimeType == false || $mimeType == null) {
+            $mimeType = 'application/octet-stream';
+        }
+
+        return response()->file($absolutePath, [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => 'inline',
+        ]);
+    }
+
     public function analyze($id)
     {
         set_time_limit(300);

@@ -5,12 +5,12 @@ os.environ["FLAGS_use_mkldnn"] = "0"
 os.environ["PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK"] = "True"
 
 from PIL import Image
-from gemini_ocr import has_gemini_api_key, read_text_from_image_gemini
+from gemini_ocr import kiem_tra_co_api_key_gemini, doc_chu_tu_anh_gemini
 
 _ocr_engine = None
 
 
-def get_ocr_engine():
+def lay_bo_doc_ocr():
     global _ocr_engine
 
     if _ocr_engine is not None:
@@ -37,7 +37,7 @@ def get_ocr_engine():
     return _ocr_engine
 
 
-def resize_image_if_too_large(image_path, max_side):
+def thu_nho_anh_neu_qua_lon(image_path, max_side):
     img = Image.open(image_path)
     width, height = img.size
     largest_side = width
@@ -64,7 +64,7 @@ def resize_image_if_too_large(image_path, max_side):
     return temp_path, True
 
 
-def sort_ocr_items_by_position(items):
+def sap_xep_dong_ocr_theo_vi_tri(items):
     sorted_items = list(items)
     total = len(sorted_items)
 
@@ -89,7 +89,7 @@ def sort_ocr_items_by_position(items):
     return sorted_items
 
 
-def order_ocr_lines_by_columns(rec_texts, rec_boxes, image_width):
+def sap_xep_dong_ocr_theo_cot(rec_texts, rec_boxes, image_width):
     items = []
     total = len(rec_texts)
 
@@ -137,11 +137,11 @@ def order_ocr_lines_by_columns(rec_texts, rec_boxes, image_width):
     is_two_column = len(left_items) >= 3 and len(right_items) >= 3
 
     if is_two_column == False:
-        ordered = sort_ocr_items_by_position(items)
+        ordered = sap_xep_dong_ocr_theo_vi_tri(items)
     else:
-        sorted_left = sort_ocr_items_by_position(left_items)
-        sorted_right = sort_ocr_items_by_position(right_items)
-        sorted_full = sort_ocr_items_by_position(full_items)
+        sorted_left = sap_xep_dong_ocr_theo_vi_tri(left_items)
+        sorted_right = sap_xep_dong_ocr_theo_vi_tri(right_items)
+        sorted_full = sap_xep_dong_ocr_theo_vi_tri(full_items)
 
         first_col_y = sorted_left[0]["y0"]
         if sorted_right[0]["y0"] < first_col_y:
@@ -172,9 +172,9 @@ def order_ocr_lines_by_columns(rec_texts, rec_boxes, image_width):
     return lines
 
 
-def read_text_from_image_paddle(image_path):
-    ocr_engine = get_ocr_engine()
-    process_path, is_temp = resize_image_if_too_large(image_path, 1200)
+def doc_chu_tu_anh_paddle(image_path):
+    ocr_engine = lay_bo_doc_ocr()
+    process_path, is_temp = thu_nho_anh_neu_qua_lon(image_path, 1200)
 
     img = Image.open(process_path)
     image_width = img.size[0]
@@ -198,7 +198,7 @@ def read_text_from_image_paddle(image_path):
             rec_texts = page.get("rec_texts", [])
             rec_boxes = page.get("rec_boxes", None)
             if rec_texts is not None and len(rec_texts) > 0:
-                ordered_lines = order_ocr_lines_by_columns(rec_texts, rec_boxes, image_width)
+                ordered_lines = sap_xep_dong_ocr_theo_cot(rec_texts, rec_boxes, image_width)
                 for line in ordered_lines:
                     lines.append(line)
 
@@ -206,14 +206,9 @@ def read_text_from_image_paddle(image_path):
     return raw_text
 
 
-def read_text_from_image(image_path):
-    if has_gemini_api_key() == True:
-        try:
-            gemini_text = read_text_from_image_gemini(image_path)
-            if len(gemini_text) > 0:
-                return gemini_text
-        except Exception as err:
-            print("Gemini OCR loi, chuyen sang PaddleOCR du phong:", str(err))
+def doc_chu_tu_anh(image_path):
+    if kiem_tra_co_api_key_gemini() == False:
+        raise RuntimeError("Chưa cấu hình GEMINI_API_KEY trong file ai-service/.env.")
 
-    paddle_text = read_text_from_image_paddle(image_path)
-    return paddle_text
+    gemini_text = doc_chu_tu_anh_gemini(image_path)
+    return gemini_text

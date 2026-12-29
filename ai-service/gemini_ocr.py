@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from PIL import Image
 
 
-def load_gemini_config():
+def tai_cau_hinh_gemini():
     env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
     load_dotenv(env_path, override=True)
 
@@ -18,8 +18,8 @@ def load_gemini_config():
     return api_key, model_name
 
 
-def has_gemini_api_key():
-    api_key, _ = load_gemini_config()
+def kiem_tra_co_api_key_gemini():
+    api_key, _ = tai_cau_hinh_gemini()
 
     if len(api_key) > 10:
         return True
@@ -27,8 +27,8 @@ def has_gemini_api_key():
     return False
 
 
-def read_text_from_image_gemini(image_path):
-    api_key, model_name = load_gemini_config()
+def doc_chu_tu_anh_gemini(image_path):
+    api_key, model_name = tai_cau_hinh_gemini()
 
     if len(api_key) <= 10:
         raise RuntimeError("Chưa cấu hình GEMINI_API_KEY trong file ai-service/.env.")
@@ -61,7 +61,13 @@ def read_text_from_image_gemini(image_path):
             if len(text_result) > 0:
                 return text_result
 
-            last_error = RuntimeError("Gemini trả về nội dung rỗng.")
+            finish_reason = "unknown"
+            if response is not None and response.candidates is not None and len(response.candidates) > 0:
+                finish_reason = str(response.candidates[0].finish_reason)
+
+            last_error = RuntimeError("Gemini trả về nội dung rỗng (finish_reason=" + finish_reason + ").")
+            if attempt == 0:
+                time.sleep(2)
         except Exception as err:
             img.close()
             last_error = err

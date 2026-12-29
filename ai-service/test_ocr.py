@@ -4,7 +4,7 @@ os.environ["FLAGS_use_mkldnn"] = "0"
 
 from paddleocr import PaddleOCR
 
-def read_text_from_image(image_path):
+def doc_chu_tu_anh(image_path):
     ocr_engine = PaddleOCR(lang="vi", enable_mkldnn=False) #Model tiếng Việt đọc luôn tiếng Anh
     ocr_result = ocr_engine.predict(image_path)
     lines = []
@@ -30,7 +30,7 @@ def read_text_from_image(image_path):
 
 
 image_path = "cv-test/Images/TranAnhHuy.png"
-raw_text = read_text_from_image(image_path)
+raw_text = doc_chu_tu_anh(image_path)
 
 print("So ky tu:", len(raw_text))
 print("--- NOI DUNG ---")

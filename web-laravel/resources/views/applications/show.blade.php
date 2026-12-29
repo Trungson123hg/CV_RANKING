@@ -81,15 +81,15 @@
         <div class="neu-card h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h5 class="fw-bold mb-0">File CV gốc</h5>
-                <a href="{{ asset('storage/' . $application->cv_file_path) }}" target="_blank" class="btn-soft btn-soft-info">Mở tab mới</a>
+                <a href="{{ route('applications.preview', $application->id) }}" target="_blank" class="btn-soft btn-soft-info">Mở tab mới</a>
             </div>
 
             @if ($isImage == TRUE)
                 <div class="text-center">
-                    <img src="{{ asset('storage/' . $application->cv_file_path) }}" alt="{{ $application->original_filename }}" class="img-fluid rounded border">
+                    <img src="{{ route('applications.preview', $application->id) }}" alt="{{ $application->original_filename }}" class="img-fluid rounded border">
                 </div>
             @else
-                <iframe src="{{ asset('storage/' . $application->cv_file_path) }}" style="width: 100%; height: 640px; border: 1px solid var(--border-soft); border-radius: 12px;"></iframe>
+                <iframe src="{{ route('applications.preview', $application->id) }}" style="width: 100%; height: 640px; border: 1px solid var(--border-soft); border-radius: 12px;"></iframe>
             @endif
         </div>
     </div>

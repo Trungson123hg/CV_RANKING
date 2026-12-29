@@ -9,3 +9,9 @@ python-dotenv
 google-genai
 paddlepaddle
 paddleocr
+
+
+
+
+Bật fastapi: cd d:\wamp64\www\CV_RANKING\ai-service
+.\venv\Scripts\uvicorn.exe main:app --host 127.0.0.1 --port 8001 --reload
