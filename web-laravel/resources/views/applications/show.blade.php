@@ -97,6 +97,49 @@
     </div>
 </div>
 
+@if ($application->match_score !== null)
+    <div class="neu-card mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">Kết quả chấm điểm & So khớp JD</h5>
+            <span class="fs-4 fw-bold @if ($application->match_score >= 70) text-success @elseif ($application->match_score >= 50) text-warning @else text-danger @endif">
+                {{ $application->match_score }} / 100 điểm
+            </span>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span>Kỹ năng bắt buộc ({{ $application->job->weight_skills * 100 }}%)</span>
+                    <strong>{{ $application->skill_score }} / 100</strong>
+                </div>
+                <div class="progress" style="height: 8px; border-radius: 999px;">
+                    <div class="progress-bar bg-primary" style="width: {{ $application->skill_score }}%;"></div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span>Ngữ nghĩa Embedding ({{ $application->job->weight_semantic * 100 }}%)</span>
+                    <strong>{{ $application->semantic_score }} / 100</strong>
+                </div>
+                <div class="progress" style="height: 8px; border-radius: 999px;">
+                    <div class="progress-bar bg-info" style="width: {{ $application->semantic_score }}%;"></div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span>Kinh nghiệm ({{ $application->job->weight_experience * 100 }}%)</span>
+                    <strong>{{ $application->exp_score }} / 100</strong>
+                </div>
+                <div class="progress" style="height: 8px; border-radius: 999px;">
+                    <div class="progress-bar bg-success" style="width: {{ $application->exp_score }}%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endif
+
 @if ($application->error_message != null)
     <div class="alert alert-warning border-0 rounded-4 mb-4">
         <strong>Ghi chú từ AI Service:</strong> {{ $application->error_message }}
@@ -166,6 +209,36 @@
                     <div class="p-3 rounded-3 mb-3" style="background: var(--bg-input); border: 1px solid var(--border-soft);">
                         <div class="fw-semibold small mb-1">Nhận xét tóm tắt của AI:</div>
                         <div class="small">{{ $application->ai_summary }}</div>
+                    </div>
+                @endif
+
+                @if (isset($parsed['matched_skills']) == TRUE || isset($parsed['missing_skills']) == TRUE)
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <div class="fw-semibold small mb-1 text-success">Kỹ năng khớp với JD:</div>
+                            @if (isset($parsed['matched_skills']) == TRUE && is_array($parsed['matched_skills']) == TRUE && count($parsed['matched_skills']) > 0)
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach ($parsed['matched_skills'] as $mSkill)
+                                        <span class="badge-soft-open">{{ $mSkill }}</span>
+                                    @endforeach
+                                </div>
+                            @else
+                                <span class="text-muted small">Chưa khớp kỹ năng bắt buộc nào</span>
+                            @endif
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="fw-semibold small mb-1 text-danger">Kỹ năng còn thiếu:</div>
+                            @if (isset($parsed['missing_skills']) == TRUE && is_array($parsed['missing_skills']) == TRUE && count($parsed['missing_skills']) > 0)
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach ($parsed['missing_skills'] as $missSkill)
+                                        <span class="btn-soft btn-soft-danger py-1 px-2">{{ $missSkill }}</span>
+                                    @endforeach
+                                </div>
+                            @else
+                                <span class="text-success small">Đã đáp ứng đủ kỹ năng bắt buộc!</span>
+                            @endif
+                        </div>
                     </div>
                 @endif
 

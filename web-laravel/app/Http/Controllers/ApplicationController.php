@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\AnalyzeApplicationJob;
 use App\Jobs\AnalyzeCvJob;
 use App\Models\Application;
-use App\Models\Candidate;
 use App\Models\Job;
-use App\Services\AiServiceClient;
+use App\Services\ApplicationAnalyzerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -100,61 +100,25 @@ class ApplicationController extends Controller
     public function analyze(Request $request, $id)
     {
         set_time_limit(300);
-        $application = Application::findOrFail($id);
-        $result = $this->processSingleApplication($application);
+        $application = Application::with('job')->findOrFail($id);
+        $service = new ApplicationAnalyzerService();
+        $result = $service->analyze($application);
 
         if ($request->expectsJson() == TRUE) {
+            $application->refresh();
             $application->load('candidate');
-            $charCount = 0;
-            if ($application->raw_text != null) {
-                $charCount = mb_strlen($application->raw_text, 'UTF-8');
+            $payload = $this->formatApplicationStatusItem($application);
+            $payload['ok'] = $result['ok'];
+
+            if ($result['ok'] == FALSE) {
+                $payload['error_message'] = $result['error'];
             }
 
-            $candidateName = '';
-            if ($application->candidate != null && $application->candidate->full_name != null) {
-                $candidateName = (string) $application->candidate->full_name;
-            }
-
-            $skillsCount = 0;
-            $yearsExp = null;
-            if (is_array($application->parsed_json) == TRUE) {
-                if (isset($application->parsed_json['skills']) == TRUE && is_array($application->parsed_json['skills']) == TRUE) {
-                    $skillsCount = count($application->parsed_json['skills']);
-                }
-                if (isset($application->parsed_json['years_of_experience']) == TRUE) {
-                    $yearsExp = $application->parsed_json['years_of_experience'];
-                }
-            }
-
-            if ($result['ok'] == TRUE) {
-                return response()->json([
-                    'ok' => true,
-                    'id' => $application->id,
-                    'status' => $application->status,
-                    'cv_language' => $application->cv_language,
-                    'char_count' => $charCount,
-                    'candidate_name' => $candidateName,
-                    'skills_count' => $skillsCount,
-                    'years_of_experience' => $yearsExp,
-                    'error_message' => null,
-                ]);
-            }
-
-            return response()->json([
-                'ok' => false,
-                'id' => $application->id,
-                'status' => $application->status,
-                'cv_language' => $application->cv_language,
-                'char_count' => $charCount,
-                'candidate_name' => $candidateName,
-                'skills_count' => $skillsCount,
-                'years_of_experience' => $yearsExp,
-                'error_message' => $result['error'],
-            ], 200);
+            return response()->json($payload, 200);
         }
 
         if ($result['ok'] == TRUE) {
-            return back()->with('success', 'Đã phân tích xong CV "' . $application->original_filename . '" (Ngôn ngữ: ' . strtoupper((string) $application->cv_language) . ').');
+            return back()->with('success', 'Đã phân tích và chấm điểm xong CV "' . $application->original_filename . '" (Điểm: ' . $application->match_score . ').');
         }
 
         return back()->with('error', 'Đọc CV thất bại: ' . $result['error']);
@@ -163,19 +127,11 @@ class ApplicationController extends Controller
     public function analyzePendingByJob(Request $request, $jobId)
     {
         $job = Job::findOrFail($jobId);
-        $selectedIds = $request->input('application_ids', []);
-
-        if (is_array($selectedIds) == TRUE && count($selectedIds) > 0) {
-            $applications = Application::where('job_id', $job->id)
-                ->whereIn('id', $selectedIds)
-                ->orderBy('id', 'asc')
-                ->get();
-        } else {
-            $applications = Application::where('job_id', $job->id)
-                ->whereIn('status', ['pending', 'failed'])
-                ->orderBy('id', 'asc')
-                ->get();
-        }
+        $applications = Application::with('job')
+            ->where('job_id', $job->id)
+            ->whereIn('status', ['pending', 'failed'])
+            ->orderBy('id', 'asc')
+            ->get();
 
         if ($applications->count() == 0) {
             if ($request->expectsJson() == TRUE) {
@@ -199,7 +155,7 @@ class ApplicationController extends Controller
             $app->error_message = null;
             $app->save();
 
-            AnalyzeCvJob::dispatch($app->id);
+            AnalyzeApplicationJob::dispatch($app->id);
             $queuedCount = $queuedCount + 1;
         }
 
@@ -287,6 +243,64 @@ class ApplicationController extends Controller
         ]);
     }
 
+    public function queuePendingByJob($jobId)
+    {
+        $job = Job::findOrFail($jobId);
+        $applications = Application::where('job_id', $job->id)
+            ->whereIn('status', ['pending', 'failed'])
+            ->orderBy('id', 'asc')
+            ->get();
+
+        if ($applications->count() == 0) {
+            return redirect()
+                ->route('jobs.show', $job->id)
+                ->with('success', 'Không có CV nào đang chờ xử lý để đưa vào hàng đợi.');
+        }
+
+        $queuedCount = 0;
+
+        for ($i = 0; $i < $applications->count(); $i++) {
+            $app = $applications[$i];
+            $app->status = 'pending';
+            $app->error_message = null;
+            $app->save();
+
+            AnalyzeApplicationJob::dispatch($app->id);
+            $queuedCount = $queuedCount + 1;
+        }
+
+        return redirect()
+            ->route('jobs.show', $job->id)
+            ->with('success', 'Đã đưa ' . $queuedCount . ' CV vào hàng đợi chạy nền (Laravel Queue). Hãy đảm bảo bạn đang bật lệnh "php artisan queue:work".');
+    }
+
+    public function statusByJob($jobId)
+    {
+        $job = Job::findOrFail($jobId);
+        $applications = Application::with('candidate')
+            ->where('job_id', $job->id)
+            ->orderBy('match_score', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $items = [];
+        $pendingOrProcessing = 0;
+
+        for ($i = 0; $i < $applications->count(); $i++) {
+            $app = $applications[$i];
+            if ($app->status == 'pending' || $app->status == 'processing') {
+                $pendingOrProcessing = $pendingOrProcessing + 1;
+            }
+            $items[] = $this->formatApplicationStatusItem($app);
+        }
+
+        return response()->json([
+            'total' => $applications->count(),
+            'pending_or_processing' => $pendingOrProcessing,
+            'items' => $items,
+        ]);
+    }
+
     public function destroy($id)
     {
         $application = Application::findOrFail($id);
@@ -340,122 +354,42 @@ class ApplicationController extends Controller
             ->with('success', 'Đã xóa thành công ' . $deletedCount . ' file CV.');
     }
 
-    public function processSingleApplication(Application $application): array
+    private function formatApplicationStatusItem(Application $application): array
     {
-        $application->status = 'processing';
-        $application->error_message = null;
-        $application->save();
-
-        $client = new AiServiceClient();
-        $result = $client->analyzeCv($application);
-
-        if ($result['ok'] == TRUE) {
-            $data = $result['data'];
-            $rawText = '';
-            $cvLanguage = 'unknown';
-            $parsedJson = null;
-            $aiSummary = null;
-            $parseWarning = null;
-
-            if (isset($data['raw_text']) == TRUE) {
-                $rawText = (string) $data['raw_text'];
-            }
-
-            if (isset($data['cv_language']) == TRUE) {
-                $cvLanguage = (string) $data['cv_language'];
-            }
-
-            if (isset($data['parsed_json']) == TRUE && is_array($data['parsed_json']) == TRUE) {
-                $parsedJson = $data['parsed_json'];
-            }
-
-            if (isset($data['ai_summary']) == TRUE && trim((string) $data['ai_summary']) != '') {
-                $aiSummary = (string) $data['ai_summary'];
-            }
-
-            if (isset($data['parse_warning']) == TRUE && trim((string) $data['parse_warning']) != '') {
-                $parseWarning = (string) $data['parse_warning'];
-            }
-
-            $application->raw_text = $rawText;
-            $application->cv_language = $cvLanguage;
-            $application->parsed_json = $parsedJson;
-            $application->ai_summary = $aiSummary;
-            $application->status = 'completed';
-            $application->error_message = $parseWarning;
-            $application->save();
-
-            if ($parsedJson != null) {
-                $this->syncCandidateFromParsedJson($application, $parsedJson);
-            }
-
-            return [
-                'ok' => true,
-            ];
+        $charCount = 0;
+        if ($application->raw_text != null) {
+            $charCount = mb_strlen($application->raw_text, 'UTF-8');
         }
 
-        $application->status = 'failed';
-        $application->error_message = $result['error'];
-        $application->save();
+        $candidateName = '';
+        if ($application->candidate != null && $application->candidate->full_name != null) {
+            $candidateName = (string) $application->candidate->full_name;
+        }
+
+        $skillsCount = 0;
+        $yearsExp = null;
+        if (is_array($application->parsed_json) == TRUE) {
+            if (isset($application->parsed_json['skills']) == TRUE && is_array($application->parsed_json['skills']) == TRUE) {
+                $skillsCount = count($application->parsed_json['skills']);
+            }
+            if (isset($application->parsed_json['years_of_experience']) == TRUE) {
+                $yearsExp = $application->parsed_json['years_of_experience'];
+            }
+        }
 
         return [
-            'ok' => false,
-            'error' => $result['error'],
+            'id' => $application->id,
+            'status' => $application->status,
+            'cv_language' => $application->cv_language,
+            'char_count' => $charCount,
+            'candidate_name' => $candidateName,
+            'skills_count' => $skillsCount,
+            'years_of_experience' => $yearsExp,
+            'skill_score' => $application->skill_score,
+            'semantic_score' => $application->semantic_score,
+            'exp_score' => $application->exp_score,
+            'match_score' => $application->match_score,
+            'error_message' => $application->error_message,
         ];
-    }
-
-    private function syncCandidateFromParsedJson(Application $application, array $parsedJson): void
-    {
-        $fullName = '';
-        $email = null;
-        $phone = null;
-
-        if (isset($parsedJson['full_name']) == TRUE) {
-            $fullName = trim((string) $parsedJson['full_name']);
-        }
-
-        if (isset($parsedJson['email']) == TRUE && trim((string) $parsedJson['email']) != '') {
-            $email = trim((string) $parsedJson['email']);
-        }
-
-        if (isset($parsedJson['phone']) == TRUE && trim((string) $parsedJson['phone']) != '') {
-            $phone = trim((string) $parsedJson['phone']);
-        }
-
-        if ($fullName == '' && $email == null && $phone == null) {
-            return;
-        }
-
-        $candidate = null;
-
-        if ($application->candidate_id != null) {
-            $candidate = Candidate::find($application->candidate_id);
-        }
-
-        if ($candidate == null && $email != null) {
-            $candidate = Candidate::where('email', $email)->first();
-        }
-
-        if ($candidate == null) {
-            $candidate = Candidate::create([
-                'full_name' => $fullName,
-                'email' => $email,
-                'phone' => $phone,
-            ]);
-        } else {
-            if ($fullName != '') {
-                $candidate->full_name = $fullName;
-            }
-            if ($email != null) {
-                $candidate->email = $email;
-            }
-            if ($phone != null) {
-                $candidate->phone = $phone;
-            }
-            $candidate->save();
-        }
-
-        $application->candidate_id = $candidate->id;
-        $application->save();
     }
 }

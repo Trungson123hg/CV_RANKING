@@ -1,3 +1,4 @@
+from datetime import datetime
 import json
 import time
 
@@ -105,20 +106,24 @@ def goi_gemini_tra_json(system_prompt, user_content, schema_class):
 
 
 def boc_tach_cv_thanh_json(raw_text, detected_language):
+    ngay_hien_tai = datetime.now().strftime("%m/%Y")
+
     system_prompt = (
-        "Bạn là hệ thống trích xuất thông tin CV ứng viên chuyên ngành CNTT. "
+        "Bạn là hệ thống trích xuất thông tin CV ứng viên đa ngành nghề "
+        "(CNTT, Marketing, Kinh doanh, Kế toán, Tài chính, Nhân sự, Thiết kế, Vận hành, v.v.). "
         "Hãy đọc văn bản CV (có thể bằng tiếng Việt hoặc tiếng Anh) và trả về đúng cấu trúc JSON theo schema. "
         "Quy tắc bắt buộc:\n"
-        "1. Chuẩn hóa TẤT CẢ tên kỹ năng trong mảng skills về thuật ngữ tiếng Anh phổ biến, ngắn gọn, thống nhất "
-        "(ví dụ: 'Lập trình PHP' -> 'PHP', 'Cơ sở dữ liệu MySQL' -> 'MySQL', 'An toàn thông tin' -> 'Information Security', "
-        "'Kiểm thử thủ công' -> 'Manual Testing', 'Thiết kế RESTful API' -> 'REST API').\n"
-        "2. Ước tính years_of_experience là tổng số năm kinh nghiệm làm việc thực tế (số thực, ví dụ 1.5 hoặc 4.0; nếu là sinh viên chưa có kinh nghiệm đi làm thì ghi 0.0).\n"
+        "1. Chuẩn hóa TẤT CẢ tên kỹ năng chuyên môn và công cụ trong mảng skills về thuật ngữ tiếng Anh phổ biến, ngắn gọn, thống nhất theo đúng ngành nghề của CV "
+        "(ví dụ: 'Lập trình PHP' -> 'PHP', 'Chạy quảng cáo Facebook' -> 'Facebook Ads', 'Tối ưu công cụ tìm kiếm' -> 'SEO', "
+        "'Kế toán thuế' -> 'Tax Accounting', 'Tuyển dụng nhân sự' -> 'Recruitment', 'Thiết kế đồ họa' -> 'Graphic Design').\n"
+        "2. Ngày hiện tại là " + ngay_hien_tai + ". Ước tính years_of_experience là tổng số năm kinh nghiệm làm việc thực tế bằng cách cộng từng giai đoạn làm việc "
+        "(nếu CV ghi 'Hiện tại', 'Nay', 'Present' hoặc 'Now' thì bắt buộc tính mốc kết thúc bằng " + ngay_hien_tai + "; không tính thời gian nghỉ trống ở giữa, không tính thời gian đi học, không cộng trùng giai đoạn làm song song; làm tròn 1 chữ số thập phân). Nếu chưa có kinh nghiệm đi làm thì ghi 0.0.\n"
         "3. Nếu không tìm thấy email hoặc số điện thoại thì để null. Không tự bịa thông tin không có trong CV.\n"
-        "4. Trường ai_summary viết ngắn gọn 2-3 câu bằng tiếng Việt, nêu rõ vị trí phù hợp, số năm kinh nghiệm và các kỹ năng nổi bật của ứng viên.\n"
+        "4. Trường ai_summary viết ngắn gọn 2-3 câu bằng tiếng Việt, nêu rõ lĩnh vực/vị trí phù hợp, số năm kinh nghiệm và các kỹ năng nổi bật của ứng viên.\n"
         "5. Giữ nguyên cv_language là 'vi' nếu CV viết bằng tiếng Việt, hoặc 'en' nếu viết bằng tiếng Anh."
     )
 
-    user_content = "Ngôn ngữ nhận diện sơ bộ: " + str(detected_language) + "\n\nNội dung CV:\n" + str(raw_text)
+    user_content = "Ngày hiện tại: " + ngay_hien_tai + "\nNgôn ngữ nhận diện sơ bộ: " + str(detected_language) + "\n\nNội dung CV:\n" + str(raw_text)
     parsed = goi_gemini_tra_json(system_prompt, user_content, ParsedCvSchema)
 
     parsed.skills = chuan_hoa_danh_sach_ky_nang(parsed.skills)
@@ -137,11 +142,12 @@ def boc_tach_cv_thanh_json(raw_text, detected_language):
 
 def boc_tach_jd_thanh_json(title, description, detected_language):
     system_prompt = (
-        "Bạn là hệ thống phân tích tin tuyển dụng (JD) ngành CNTT. "
+        "Bạn là hệ thống phân tích tin tuyển dụng (JD) đa ngành nghề "
+        "(CNTT, Marketing, Kinh doanh, Kế toán, Nhân sự, Thiết kế, Vận hành, v.v.). "
         "Hãy trích xuất yêu cầu công việc và trả về đúng cấu trúc JSON theo schema. "
         "Quy tắc bắt buộc:\n"
-        "1. Chuẩn hóa TẤT CẢ kỹ năng trong required_skills và nice_to_have_skills về thuật ngữ tiếng Anh ngắn gọn, thống nhất "
-        "(ví dụ: 'PHP', 'Laravel', 'MySQL', 'REST API', 'Git', 'Docker', 'Python', 'FastAPI', 'React').\n"
+        "1. Chuẩn hóa TẤT CẢ kỹ năng trong required_skills và nice_to_have_skills về thuật ngữ tiếng Anh ngắn gọn, thống nhất theo đúng ngành nghề của JD "
+        "(ví dụ: 'PHP', 'Laravel', 'SEO', 'Google Ads', 'Content Marketing', 'Excel', 'Financial Reporting', 'Recruitment', 'Photoshop').\n"
         "2. Trích xuất min_years là số năm kinh nghiệm tối thiểu yêu cầu (nếu không nêu rõ thì để 0.0).\n"
         "3. Trường summary viết ngắn gọn 1-2 câu bằng tiếng Việt tóm tắt yêu cầu chính của JD."
     )

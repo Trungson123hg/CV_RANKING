@@ -161,6 +161,90 @@ class JobSeeder extends Seeder
                 'weight_experience' => 0.20,
                 'status' => 'open',
             ],
+            [
+                'title' => 'Chuyên viên Digital Marketing (SEO & Ads)',
+                'description' => "Trách nhiệm công việc:\n"
+                    . "- Lập kế hoạch và triển khai các chiến dịch Digital Marketing đa kênh (Facebook Ads, Google Ads, TikTok).\n"
+                    . "- Nghiên cứu từ khóa, tối ưu hóa SEO On-page/Off-page nhằm tăng lượng truy cập tự nhiên cho website.\n"
+                    . "- Sáng tạo nội dung truyền thông, bài viết bán hàng và quản lý các kênh Social Media của thương hiệu.\n"
+                    . "- Theo dõi, đo lường hiệu quả chiến dịch qua Google Analytics, Meta Business Suite và tối ưu chi phí quảng cáo.\n"
+                    . "- Phối hợp cùng đội Thiết kế và Kinh doanh để xây dựng phễu chuyển đổi và nâng cao doanh số.\n\n"
+                    . "Yêu cầu ứng viên:\n"
+                    . "- Tốt nghiệp Đại học hoặc Cao đẳng chuyên ngành Marketing, Truyền thông, Quản trị kinh doanh hoặc liên quan.\n"
+                    . "- Có tối thiểu 1 năm kinh nghiệm thực tế triển khai Digital Marketing, SEO hoặc chạy quảng cáo trả phí.\n"
+                    . "- Thành thạo các công cụ quảng cáo Google Ads, Facebook Ads và quản trị Fanpage/Social Media.\n"
+                    . "- Có kỹ năng viết Content Marketing thu hút, tư duy hình ảnh tốt và nắm bắt nhanh xu hướng thị trường.\n"
+                    . "- Biết đọc và phân tích các chỉ số đo lường hiệu quả (CTR, CPC, CPA, ROAS) để báo cáo định kỳ.\n"
+                    . "- Chủ động, sáng tạo, làm việc nhóm tốt và chịu được áp lực theo KPI doanh số.\n\n"
+                    . "Điểm cộng (Ưu tiên):\n"
+                    . "- Có kinh nghiệm sử dụng Google Analytics 4, Google Tag Manager, Ahrefs hoặc SEMrush.\n"
+                    . "- Biết thiết kế ấn phẩm cơ bản trên Canva, Photoshop hoặc dựng video ngắn cho chiến dịch truyền thông.\n"
+                    . "- Có kinh nghiệm triển khai Email Marketing, CRM hoặc chiến dịch ra mắt sản phẩm mới.\n"
+                    . "- Có khả năng đọc hiểu và viết nội dung truyền thông bằng tiếng Anh là một lợi thế lớn.",
+                'required_skills' => ['Digital Marketing', 'SEO', 'Google Ads', 'Facebook Ads', 'Content Marketing', 'Social Media'],
+                'min_years' => 1.0,
+                'jd_language' => 'vi',
+                'weight_skills' => 0.45,
+                'weight_semantic' => 0.35,
+                'weight_experience' => 0.20,
+                'status' => 'open',
+            ],
+            [
+                'title' => 'Marketing & Advertising Coordinator',
+                'description' => "Responsibilities:\n"
+                    . "- Plan, develop, and execute company-wide marketing plans and promotional strategies aligned with business goals.\n"
+                    . "- Manage promotional materials, direct-mail campaigns, monthly circulars, and website content updates across multiple retail locations.\n"
+                    . "- Organize, coordinate, and lead onsite promotional events and local community marketing activations.\n"
+                    . "- Maintain and negotiate co-operative advertising contracts with local advertising agencies and external vendors while optimizing budget.\n"
+                    . "- Conduct market research, track advertising performance, organize sales databases, and deliver regular management reports.\n\n"
+                    . "Requirements:\n"
+                    . "- Bachelor's degree in Marketing, Business Administration, Communications, or a related business field.\n"
+                    . "- At least 2 years of hands-on experience in marketing coordination, advertising, or promotional campaign execution.\n"
+                    . "- Strong capabilities in Marketing Plan Development, Advertising management, Market Research, and Event Promotion.\n"
+                    . "- Proven experience in Vendor Management, strategic partnership building, and cross-departmental coordination.\n"
+                    . "- Proficient in Microsoft Office suite (Word, Excel, PowerPoint, Outlook, Access) for tracking, presentations, and reporting.\n"
+                    . "- Excellent presentation, negotiation, leadership, and relationship-building skills.\n\n"
+                    . "Nice-to-have:\n"
+                    . "- Experience supporting multi-location retail promotions and working with external web designers to launch company websites.\n"
+                    . "- Background in purchasing coordination, component tracking, or creating sales reference books.\n"
+                    . "- Familiarity with CRM tools (such as ACT!) and Microsoft Project for campaign scheduling.\n"
+                    . "- Active involvement in community volunteering, marketing associations, or team leadership initiatives.",
+                'required_skills' => ['Marketing Plan Development', 'Advertising', 'Market Research', 'Event Promotion', 'Microsoft Office', 'Vendor Management'],
+                'min_years' => 2.0,
+                'jd_language' => 'en',
+                'weight_skills' => 0.45,
+                'weight_semantic' => 0.35,
+                'weight_experience' => 0.20,
+                'status' => 'open',
+            ],
+            [
+                'title' => 'Trưởng phòng Marketing (Marketing Manager)',
+                'description' => "Trách nhiệm công việc:\n"
+                    . "- Xây dựng chiến lược Marketing tổng thể và triển khai kế hoạch tiếp thị đa kênh phù hợp với mục tiêu kinh doanh và định vị thương hiệu.\n"
+                    . "- Chịu trách nhiệm về các chỉ số KPI của phòng Marketing: số lượng khách hàng tiềm năng (leads), tỷ lệ chuyển đổi và tối ưu ROI.\n"
+                    . "- Quản lý, dẫn dắt và đào tạo đội ngũ nhân sự Marketing (Content, Performance, Design) hoạt động hiệu quả.\n"
+                    . "- Lập kế hoạch và quản lý ngân sách Marketing, triển khai các chiến dịch Digital Marketing (SEO, SEM, Social Media, Email Marketing, Paid Ads) và truyền thông thương hiệu (PR, OOH, KOLs).\n"
+                    . "- Nghiên cứu thị trường, phân tích hành vi khách hàng, đối thủ cạnh tranh và phối hợp với bộ phận Kinh doanh xây dựng phễu chuyển đổi (funnel).\n\n"
+                    . "Yêu cầu ứng viên:\n"
+                    . "- Tốt nghiệp Đại học chuyên ngành Marketing, Quản trị kinh doanh, Kinh tế hoặc lĩnh vực liên quan.\n"
+                    . "- Có tối thiểu 3 năm kinh nghiệm ở vị trí Trưởng nhóm hoặc Trưởng phòng Marketing (ưu tiên ngành Tài chính, Bảo hiểm, Thương mại).\n"
+                    . "- Nắm vững kỹ năng lập kế hoạch chiến lược (Marketing Strategy), nghiên cứu thị trường (Market Research) và phân tích dữ liệu.\n"
+                    . "- Am hiểu sâu các kênh Digital Marketing (SEO, SEM, Social Media, Email Marketing, Paid Ads) và chiến dịch Marketing 360 độ.\n"
+                    . "- Thành thạo các công cụ đo lường và quản trị như Google Analytics, Search Console, CRM (Salesforce, HubSpot) và Data Studio.\n"
+                    . "- Có kỹ năng lãnh đạo, quản lý đội nhóm, xử lý khủng hoảng truyền thông và tư duy hướng tới doanh số.\n\n"
+                    . "Điểm cộng (Ưu tiên):\n"
+                    . "- Đã từng trực tiếp ra mắt thành công nhiều sản phẩm hoặc dịch vụ mới giúp tăng trưởng doanh số rõ rệt.\n"
+                    . "- Có mạng lưới đối tác truyền thông, KOLs và Influencers rộng để triển khai các chiến dịch lan tỏa thương hiệu.\n"
+                    . "- Kinh nghiệm triển khai hệ thống Marketing Automation và tối ưu kịch bản chuyển đổi cùng đội Telesales.\n"
+                    . "- Có định hướng phát triển lâu dài lên các vị trí quản lý cấp cao (CMO).",
+                'required_skills' => ['Marketing Strategy', 'Digital Marketing', 'SEO', 'Google Analytics', 'CRM', 'Market Research', 'Leadership'],
+                'min_years' => 3.0,
+                'jd_language' => 'vi',
+                'weight_skills' => 0.45,
+                'weight_semantic' => 0.35,
+                'weight_experience' => 0.20,
+                'status' => 'open',
+            ],
         ];
 
         for ($i = 0; $i < count($sampleJobs); $i++) {
